@@ -2,7 +2,7 @@
    Pi sign-in only, no redirects to external sites, no email/phone collection at sign-in.
    The public edition is untouched. */
 (function(){
-const HOSTPI=/^yomak-pi\./i.test(location.hostname)||/[?&]edition=pi\b/.test(location.search);
+const HOSTPI=/^yomak-(pi|social)\./i.test(location.hostname)||/[?&]edition=pi\b/.test(location.search);
 window.YOMAK_PI=HOSTPI;
 if(!window.YOMAK_PI){
   /* Public edition: no Pi sign-in button. */
