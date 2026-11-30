@@ -16,7 +16,7 @@ const posts=u=>(fd.u&&fd.u.id===u&&fd.u.list)||null;
 const photosOf=u=>{const l=posts(u)||[],o=[];l.forEach(p=>{(Array.isArray(p.images)?p.images:[]).concat(p.image?[p.image]:[]).forEach(x=>{if(imgOk(x))o.push(x)})});return o};
 const bd=v=>{if(!v||!/^\d{4}-\d{2}-\d{2}$/.test(v))return"";try{return new Date(v+"T12:00:00").toLocaleDateString("ar-EG",{day:"numeric",month:"long",year:"numeric"})}catch(e){return v}};
 function details(u,mine){const p=cl.pi&&cl.pi[u];if(!p){if(typeof piLoad==="function")piLoad(u);return'<p class="muted">جاري التحميل…</p>'}
- const pr=U(u),rows=[["💼",p.work],["🎓",p.study],["🏠",p.hometown],["❤️",REL[p.relationship]],["🌐",p.website],["🎂",bd(p.birthdate)],["📍",[pr.city,pr.country].filter(Boolean).join("، ")]].filter(r=>r[1]);
+ const pr=U(u),rows=[["💼",p.work],["🎓",p.study],["🏠",p.hometown?"من "+p.hometown:""],["❤️",REL[p.relationship]],["🌐",p.website],["🎂",bd(p.birthdate)],["📍",p.city?"يعيش في "+p.city:[pr.city,pr.country].filter(Boolean).join("، ")]].filter(r=>r[1]);
  return rows.length?rows.map(r=>'<div class="rw">'+r[0]+" "+esc(r[1])+"</div>").join(""):'<p class="muted">لا توجد معلومات للعرض</p>'}
 function frGrid(u,n,all){const ids=idsOf(u).slice(0,n||9);if(!ids.length)return'<p class="muted">'+(P.fr[u]&&P.fr[u].busy?"جاري التحميل…":"لا يوجد أصدقاء للعرض")+"</p>";
  return'<div class="gr'+(all?" big":"")+'">'+ids.map(i=>{const x=U(i);return'<div class="fc" data-n="'+esc((x.name||"").toLowerCase())+'" onclick="openUser(\''+sid(i)+'\')">'+avHtml({...x,id:i},90)+"<div>"+esc(x.name||"مستخدم")+"</div></div>"}).join("")+"</div>"}
