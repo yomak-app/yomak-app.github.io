@@ -5,7 +5,7 @@ const IC={cam:S('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="
 const s=document.createElement("style");s.id="y111";
 s.textContent=
 ".mrow.me{flex-direction:row-reverse!important}.mrow .bub.me{border-radius:18px 18px 18px 5px!important}"+".dmcomp #dmMicBtn svg[data-s]{transform:scaleX(-1)}"+
-".mrow .mcrxb,.mrow .mcdots{opacity:0;transition:opacity .12s}.mrow:hover .mcrxb,.mrow:hover .mcdots,.mrow:focus-within .mcrxb,.mrow:focus-within .mcdots{opacity:1}"+
+"@media(hover:hover){.mrow .mcrxb,.mrow .mcdots{opacity:0;transition:opacity .12s}.mrow:hover .mcrxb,.mrow:hover .mcdots,.mrow:focus-within .mcrxb,.mrow:focus-within .mcdots{opacity:1}}@media(hover:none){.mrow .mcrxb,.mrow .mcdots{opacity:1}}"+
 ".page .pbody:has(#dmsgs){display:flex;flex-direction:column;height:calc(100dvh - 76px);min-height:0}"+
 ".page .pbody:has(#dmsgs) #dmsgs{flex:1 1 auto;max-height:none!important;height:auto!important;overflow-y:auto;min-height:0}"+
 ".page .pbody:has(#dmsgs) .dmcomp{flex:none;padding:8px 4px calc(8px + env(safe-area-inset-bottom)) 62px;background:var(--bg,#f0f2f5)}"+
