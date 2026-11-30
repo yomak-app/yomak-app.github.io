@@ -38,8 +38,8 @@ function parseLines(lines){
     const nxt=k+1<idx.length?idx[k+1]:ls.length+2;
     const at=ls[ai];const nums=(at.match(AMT)||[]).slice(0,3).map(num);
     const ar=at.replace(AMT,"").replace(/SAR|ر\.?س|ريال/gi,"").replace(/[\s|:-]+/g," ").trim();
-    let desc=/[\u0600-\u06ff]/.test(ar)?ar:(ai>0?ls[ai-1]:"");
-    let dl=null,tl=null;const win=[];for(let j=ai+1;j<Math.min(ai+5,nxt-1,ls.length);j++)win.push(j);
+    const pv=ai>0?ls[ai-1]:"";let desc=(pv&&!DATE.test(pv)&&!isA(pv)&&pv.length<70&&/[\u0600-\u06ff]/.test(pv))?pv:(/[\u0600-\u06ff]/.test(ar)?ar:pv);
+    let dl=null,tl=null;{const m0=at.match(DATE);if(m0){dl=m0;const tm0=at.replace(DATE,"").replace(AMT,"").match(TIME);if(tm0)tl=tm0}}const win=[];for(let j=ai+1;j<Math.min(ai+5,nxt-1,ls.length);j++)win.push(j);
     for(const j of win){const m=ls[j].match(DATE);if(m&&!dl){dl=m;const t=ls[j].replace(DATE,"");const tm=t.match(TIME);if(tm)tl=tm}}
     if(!dl)for(let j=ai-1;j>=Math.max(0,ai-3);j--){const m=ls[j].match(DATE);if(m){dl=m;const tm=ls[j].replace(DATE,"").match(TIME);if(tm)tl=tm;break}}
     if(!tl)for(const j of win){const tm=ls[j].match(TIME);if(tm&&!DATE.test(ls[j])){tl=tm;break}}
@@ -136,7 +136,7 @@ window.ykImpGo=function(){if(!ST)return;const u=U(),pre=toEntries(ST.res,ST.bank
   try{localStorage.setItem("yk_lastbank",ST.bank)}catch(e){}
   const months=[...new Set(fresh.map(e=>e.d.slice(0,7)))].sort();if(months.length)u.T.month=months[months.length-1];
   u.save();closeModal();msg("اتضافت "+fresh.length+" عملية");u.rr()};
-window.ykStmt={parseLines:parseLines,norm:norm,toEntries:toEntries,kind:kind};
+window.ykStmt={read:readPdf,parseLines:parseLines,norm:norm,toEntries:toEntries,kind:kind};
 /* entry point button in the Summary tab */
 const prev=window.ykOff95&&window.ykOff95.sum;
 if(prev)window.ykOff95.sum=function(){return '<button class="secondary" style="width:100%;margin-bottom:8px" onclick="ykImpOpen()">استيراد كشف حساب PDF من البنك</button>'+prev()};
