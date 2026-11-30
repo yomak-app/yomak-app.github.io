@@ -5,15 +5,16 @@ const LS="yk_ledger",MODE="yk_exmode";
 const TY={transfer:"تحويل",deposit:"إيداع",withdraw:"سحب",service:"خدمة",expense:"مصروف المكتب",adjust:"تسوية رصيد"};
 const OPS=["transfer","deposit","withdraw","service"];
 const CN={SAR:"ريال سعودي",EGP:"جنيه مصري",USD:"دولار",AED:"درهم",KWD:"دينار كويتي",QAR:"ريال قطري"};
+Object.defineProperty(TY,"settle",{value:"سداد دين",enumerable:false});
 const E=x=>esc(x==null?"":String(x));
 const R2=x=>Math.round((Number(x)||0)*100)/100;
 const F=x=>R2(x).toLocaleString("en",{maximumFractionDigits:2});
 const today=()=>new Date().toLocaleDateString("en-CA");
 const nid=()=>"o"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-function load(){try{const x=JSON.parse(localStorage.getItem(LS)||"null");if(x&&x.e)return x}catch(e){}return{e:[],rules:{},open:{},closes:[],del:[],cur:["SAR","EGP"],ts:0}}
+function load(){try{const x=JSON.parse(localStorage.getItem(LS)||"null");if(x&&x.e)return x}catch(e){}return{e:[],rules:{},open:{},closes:[],del:[],debts:[],cur:["SAR","EGP"],ts:0}}
 let L=load();
 function save(){L.ts=Date.now();try{localStorage.setItem(LS,JSON.stringify(L))}catch(e){}schedule()}
-const T={tab:"today",day:today(),month:today().slice(0,7),form:{t:"transfer",c:"SAR"},mode:localStorage.getItem(MODE)||"personal"};
+const T={tab:"sum",day:today(),month:today().slice(0,7),form:{t:"transfer",c:"SAR"},mode:localStorage.getItem(MODE)||"personal"};
 /* calculations */
 function rule(c,t){return L.rules[c+"|"+t]||null}
 function costOf(e){if(e.p!=null&&e.p!=="")return R2(e.p);if(OPS.indexOf(e.t)<0)return 0;const r=rule(e.c,e.t);return r?R2((r.fix||0)+(r.pct||0)*e.a/100):0}
@@ -21,8 +22,8 @@ function incomeOf(e){return e.t==="service"?e.a:(e.t==="transfer"||e.t==="deposi
 function expOf(e){return e.t==="expense"?e.a:0}
 function netOf(e){return e.t==="adjust"?e.a:incomeOf(e)-costOf(e)-expOf(e)}
 function currencies(){const s=new Set(L.cur||[]);L.e.forEach(e=>s.add(e.c));return[...s]}
-function sumDay(list){const r={n:0,inc:0,cost:0,exp:0,adj:0};list.forEach(e=>{if(e.t==="adjust"){r.adj+=e.a;return}if(e.t!=="expense")r.n++;r.inc+=incomeOf(e);r.cost+=costOf(e);r.exp+=expOf(e)});r.profit=r.inc-r.cost;r.net=r.profit-r.exp;return r}
-function expected(c,d){const o=L.open[c];const od=o?o.d:"0000-00-00";let b=o?o.bal:0;L.e.forEach(e=>{if(e.c===c&&e.d>od&&e.d<=d)b+=netOf(e)});return b}
+function sumDay(list){const r={n:0,inc:0,cost:0,exp:0,adj:0};list.forEach(e=>{if(e.t==="settle")return;if(e.t==="adjust"){r.adj+=e.a;return}if(e.t!=="expense")r.n++;r.inc+=incomeOf(e);r.cost+=costOf(e);r.exp+=expOf(e)});r.profit=r.inc-r.cost;r.net=r.profit-r.exp;return r}
+function expected(c,d){const o=L.open[c];const od=o?o.d:"0000-00-00";let b=o?o.bal:0;L.e.forEach(e=>{if(e.c===c&&e.d>od&&e.d<=d)b+=netOf(e)+(e.t==="settle"?e.a:0)});return b}
 function closesOf(c){return L.closes.filter(x=>x.c===c).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.u||0)-(b.u||0))}
 function gaps(c){const cl=closesOf(c);const o=L.open[c];let prevD=o?o.d:"0000-00-00",prevG=0;return cl.map(x=>{const g=R2(expected(c,x.d)-x.bal);const per=R2(g-prevG);const ents=L.e.filter(e=>e.c===c&&e.d>prevD&&e.d<=x.d);const r={x,total:g,per,from:prevD,ents};prevD=x.d;prevG=g;return r})}
 function cands(c,g){if(g<=0.005)return[];const cnt={};g.ents||0;return[]}
@@ -30,7 +31,7 @@ function explain(c,row){const g=row.per;const out=[];if(Math.abs(g)<0.01)return 
   const cnt={};row.ents.forEach(e=>{if(["transfer","deposit","withdraw"].indexOf(e.t)>=0&&e.p==null)cnt[e.t]=(cnt[e.t]||0)+1});
   if(g>0){Object.keys(cnt).forEach(t=>{const u=g/cnt[t];if(u>=0.25&&u<=50&&Math.abs(u*4-Math.round(u*4))<0.02)out.push({t,u:R2(u),n:cnt[t]})})}
   return out.sort((a,b)=>(b.n-a.n)).slice(0,3)}
-window.ykLedgerCalc={sumDay,expected,gaps,explain,costOf,incomeOf,state:()=>L,reset:()=>{L=load()},set:x=>{L=x}};
+window.ykLedgerCalc={ui:()=>({T,save,rr:()=>rr(),E,F,R2,TY,nid,today,closesOf,netOf,OPS,currencies}),sumDay,expected,gaps,explain,costOf,incomeOf,state:()=>L,reset:()=>{L=load()},set:x=>{L=x}};
 /* sync (private table, merge by id, newest edit wins) */
 let timer=0,busy=0;
 function schedule(){clearTimeout(timer);timer=setTimeout(sync,3000)}
@@ -44,7 +45,7 @@ async function sync(){
       const cm=new Map();(rem.closes||[]).concat(L.closes).forEach(x=>{const o=cm.get(x.id);if(!o||(x.u||0)>=(o.u||0))cm.set(x.id,x)});
       const newer=(rem.ts||0)>(L.ts||0);
       L={e:[...m.values()].filter(x=>del.indexOf(x.id)<0),closes:[...cm.values()].filter(x=>del.indexOf(x.id)<0),del,
-        rules:newer?(rem.rules||{}):L.rules,open:newer?(rem.open||{}):L.open,cur:[...new Set((L.cur||[]).concat(rem.cur||[]))],ts:Math.max(L.ts||0,rem.ts||0)};
+        rules:newer?(rem.rules||{}):L.rules,open:newer?(rem.open||{}):L.open,debts:(()=>{const dm=new Map();(rem.debts||[]).concat(L.debts||[]).forEach(x=>{const o=dm.get(x.id);if(!o||(x.u||0)>=(o.u||0))dm.set(x.id,x)});return[...dm.values()].filter(x=>del.indexOf(x.id)<0)})(),cur:[...new Set((L.cur||[]).concat(rem.cur||[]))],ts:Math.max(L.ts||0,rem.ts||0)};
       try{localStorage.setItem(LS,JSON.stringify(L))}catch(e){}
       if(typeof current!=="undefined"&&current==="expenses"&&T.mode==="office")try{render()}catch(e){}
     }
@@ -62,13 +63,13 @@ window.expenses=function(){const h=orig.apply(this,arguments);
   return switchBar()+h};
 function office(){
   if(typeof cs==="function"&&!cs())return '<div class="card"><b>🔐 سجّل دخولك</b><p class="muted">حسابات المكتب بتتحفظ على حسابك ومحدش غيرك يشوفها.</p></div>'+(typeof authCard==="function"?authCard():"");
-  const tabs=[["today","اليوم"],["month","الشهر"],["gap","العجز"],["rules","القواعد"]];
-  return '<div class="title">🏢 حسابات المكتب</div><div class="chips" style="margin-bottom:10px">'+tabs.map(x=>'<button class="chip'+(T.tab===x[0]?" on":"")+'" onclick="ykLTab(\''+x[0]+'\')">'+x[1]+'</button>').join("")+'</div>'+(T.tab==="today"?tabToday():T.tab==="month"?tabMonth():T.tab==="gap"?tabGap():tabRules())}
+  const tabs=[["sum","الملخص"],["debts","الديون"],["stmt","كشف الحساب"],["today","اليوم"],["month","الشهر"],["gap","العجز"],["rules","القواعد"]];
+  return '<div class="title">🏢 حسابات المكتب</div><div class="chips" style="margin-bottom:10px">'+tabs.map(x=>'<button class="chip'+(T.tab===x[0]?" on":"")+'" onclick="ykLTab(\''+x[0]+'\')">'+x[1]+'</button>').join("")+'</div>'+((window.ykOff95&&window.ykOff95[T.tab])?window.ykOff95[T.tab]():T.tab==="today"?tabToday():T.tab==="month"?tabMonth():T.tab==="gap"?tabGap():tabRules())}
 window.ykLTab=function(t){T.tab=t;rr()};
 const curOpts=(sel)=>currencies().map(c=>'<option value="'+E(c)+'"'+(c===sel?" selected":"")+'>'+E(c)+(CN[c]?" - "+CN[c]:"")+'</option>').join("");
 function entryRow(e){const c=costOf(e);const net=netOf(e);
   let line=e.t==="service"?"دخل "+F(e.a):e.t==="expense"?"مصروف "+F(e.a):e.t==="adjust"?"تسوية "+F(e.a):"المبلغ "+F(e.a)+" · عمولتك "+F(e.f||0)+" · خصم "+F(c);
-  return '<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+E(TY[e.t])+' · '+E(e.c)+'</b><button class="chip" aria-label="حذف" onclick="ykLDel(\''+e.id+'\')">🗑</button></div><div class="muted" style="font-size:13px">'+E(line)+'</div><div style="font-size:13px">'+(e.t==="adjust"?'':'الصافي: <b>'+F(net)+'</b>')+(e.n?' · '+E(e.n):'')+'</div></div>'}
+  return '<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+E(TY[e.t])+(e.w?' · '+E(e.w):'')+' · '+E(e.c)+'</b><button class="chip" aria-label="حذف" onclick="ykLDel(\''+e.id+'\')">🗑</button></div><div class="muted" style="font-size:13px">'+E(line)+'</div><div style="font-size:13px">'+(e.t==="adjust"?'':'الصافي: <b>'+F(net)+'</b>')+(e.n?' · '+E(e.n):'')+'</div></div>'}
 function sumCards(list,title){
   const by={};list.forEach(e=>{(by[e.c]=by[e.c]||[]).push(e)});
   const cs_=Object.keys(by);if(!cs_.length)return '<p class="muted">مفيش عمليات.</p>';
@@ -77,7 +78,7 @@ function form(){const f=T.form;const isOp=OPS.indexOf(f.t)>=0;
   return '<div class="card"><b>➕ عملية جديدة</b><div class="chips" style="margin:8px 0">'+Object.keys(TY).map(t=>'<button class="chip'+(f.t===t?" on":"")+'" onclick="ykLType(\''+t+'\')">'+TY[t]+'</button>').join("")+'</div>'+
   '<select class="input" id="lC" onchange="ykLPrev()">'+curOpts(f.c)+'</select>'+
   '<input class="input" id="lA" inputmode="decimal" placeholder="'+(f.t==="service"?"دخل الخدمة":f.t==="expense"?"قيمة المصروف":f.t==="adjust"?"المبلغ (سالب لو نقص)":"مبلغ العملية (مثلا 1000)")+'" oninput="ykLPrev()">'+
-  (f.t==="transfer"||f.t==="deposit"||f.t==="withdraw"?'<input class="input" id="lF" inputmode="decimal" placeholder="عمولتك اللي أخدتها من العميل (مثلا 10)" oninput="ykLPrev()"><input class="input" id="lP" inputmode="decimal" placeholder="الخصم عليك (اتركه فاضي = تلقائي من القواعد)" oninput="ykLPrev()">':'')+
+  (f.t==="transfer"||f.t==="deposit"||f.t==="withdraw"?'<input class="input" id="lF" inputmode="decimal" placeholder="عمولتك اللي أخدتها من العميل (مثلا 10)" oninput="ykLPrev()"><input class="input" id="lP" inputmode="decimal" placeholder="الخصم عليك (اتركه فاضي = تلقائي من القواعد)" oninput="ykLPrev()"><input class="input" id="lW" maxlength="60" placeholder="لمين / من مين (اختياري)">':'')+
   (f.t==="service"?'<input class="input" id="lP" inputmode="decimal" placeholder="تكلفة الخدمة عليك (اختياري)" oninput="ykLPrev()">':'')+
   '<input class="input" id="lN" maxlength="80" placeholder="ملاحظة (اختياري)"><div id="lPrev" class="muted" style="margin:4px 0"></div><button class="primary" style="width:100%" onclick="ykLSave()">حفظ</button></div>'}
 function tabToday(){const day=T.day;const list=L.e.filter(e=>e.d===day).sort((a,b)=>(b.u||0)-(a.u||0));
@@ -85,7 +86,7 @@ function tabToday(){const day=T.day;const list=L.e.filter(e=>e.d===day).sort((a,
 window.ykLDay=function(v){if(v){T.day=v;rr()}};
 window.ykLType=function(t){T.form={t:t,c:(document.getElementById("lC")||{}).value||T.form.c};rr()};
 function readForm(){const g=id=>{const x=document.getElementById(id);return x?x.value.trim():""};const num=s=>{const n=parseFloat(String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(",","."));return isFinite(n)?n:null};
-  const a=num(g("lA"));const f=num(g("lF"));const p=g("lP")===""?null:num(g("lP"));return{id:nid(),d:T.day,c:g("lC")||T.form.c,t:T.form.t,a:a,f:f||0,p:p,n:g("lN"),u:Date.now()}}
+  const a=num(g("lA"));const f=num(g("lF"));const p=g("lP")===""?null:num(g("lP"));return{id:nid(),d:T.day,c:g("lC")||T.form.c,t:T.form.t,a:a,f:f||0,p:p,n:g("lN"),w:g("lW"),u:Date.now()}}
 window.ykLPrev=function(){const e=readForm();const el_=document.getElementById("lPrev");if(!el_)return;if(e.a==null){el_.textContent="";return}
   const c=costOf(e),inc=incomeOf(e);el_.textContent=OPS.indexOf(e.t)>=0?"الخصم المتوقع "+F(c)+" · صافي ربح العملية "+F(inc-c)+" "+e.c:e.t==="expense"?"هيتخصم من الربح "+F(e.a):""};
 window.ykLSave=function(){const e=readForm();if(e.a==null||(e.t!=="adjust"&&e.a<=0))return msg("اكتب المبلغ");if(e.t==="adjust"&&e.a===0)return msg("اكتب المبلغ");

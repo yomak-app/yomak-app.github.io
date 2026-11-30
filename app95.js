@@ -1,0 +1,124 @@
+/* v109: accountant-grade office accounts: summary, debts (receivable/payable), running-balance statement, combined PDF. Private data only (same user_ledger row, own-only RLS). */
+(function(){
+const K=window.ykLedgerCalc;if(!K||!K.ui)return;
+const U=()=>K.ui(),L=()=>{const l=K.state();if(!l.debts)l.debts=[];return l};
+const SEP="9999-12-31";
+const bal=c=>K.expected(c,SEP);
+const debtLeft=d=>Math.max(0,U().R2(d.a-(d.paid||[]).reduce((s,p)=>s+p.a,0)));
+function dsum(c){let recv=0,pay=0;L().debts.forEach(d=>{if(d.c!==c)return;const r=debtLeft(d);if(d.k==="recv")recv+=r;else pay+=r});return{recv:U().R2(recv),pay:U().R2(pay)}}
+function curs(){const u=U(),s=new Set(u.currencies());L().debts.forEach(d=>s.add(d.c));return[...s]}
+const col=n=>n<-0.004?"#b3261e":"#0f7a63";
+const sgn=(n,F)=>(n>0.004?"+":"")+F(n);
+function stat(c,list){return K.sumDay(list.filter(e=>e.c===c))}
+function opsBreak(c,list){const u=U(),o={};list.filter(e=>e.c===c&&u.OPS.indexOf(e.t)>=0&&e.t!=="service").forEach(e=>{const r=o[e.t]||(o[e.t]={n:0,a:0,f:0,cost:0});r.n++;r.a+=e.a;r.f+=e.f||0;r.cost+=K.costOf(e)});return o}
+function row(label,val,color,big){return '<div style="display:flex;justify-content:space-between;align-items:baseline;padding:'+(big?'10':'6')+'px 0;border-top:1px solid #eef2f1"><span class="muted" style="font-size:'+(big?15:13)+'px">'+label+'</span><b style="font-size:'+(big?20:15)+'px;'+(color?'color:'+color:'')+'">'+val+'</b></div>'}
+function periodBlock(c,title,list){const u=U(),F=u.F,s=stat(c,list),ob=opsBreak(c,list);
+  const lbl={deposit:"الإيداعات",withdraw:"السحوبات",transfer:"التحويلات"};
+  let h='<div style="margin-top:12px"><b>'+title+'</b>'+row("عمولات ودخل",F(s.inc))+row("رسوم البنك على التحويل والإيداع",F(s.cost),s.cost>0?"#8a5a00":"")+row("مصروفات المكتب",F(s.exp))+row(s.net<-0.004?"صافي الخسارة":"صافي الربح",F(Math.abs(s.net))+' '+u.E(c),col(s.net),1);
+  const ks=Object.keys(ob);if(ks.length){h+='<div style="margin-top:6px">'+ks.map(t=>'<div class="muted" style="font-size:12px">'+lbl[t]+': '+ob[t].n+' عملية بمبلغ '+F(ob[t].a)+' · عمولة '+F(ob[t].f)+' · رسوم '+F(ob[t].cost)+'</div>').join("")+'</div>'}
+  return h+'</div>'}
+function sum(){const u=U(),F=u.F,E=u.E,now=u.today(),mo=now.slice(0,7),all=L().e;
+  const td=all.filter(e=>e.d===now),mn=all.filter(e=>e.d.slice(0,7)===mo);
+  let h='<button class="secondary" style="width:100%;margin-bottom:8px" onclick="ykOffPdf()">تقرير PDF شامل (للشهر ده)</button>';
+  curs().forEach(c=>{const b=bal(c),d=dsum(c),pos=U().R2(b+d.recv-d.pay),o=L().open[c],cl=u.closesOf(c).slice(-1)[0];
+    h+='<div class="card"><div style="display:flex;justify-content:space-between"><b>'+E(c)+'</b><span class="muted" style="font-size:12px">'+E(now)+'</span></div>'+
+    '<small class="muted">رصيد المكتب الحالي (حسب تسجيلك)</small><div class="big" style="font-size:30px;color:'+col(b)+'">'+F(b)+' '+E(c)+'</div>'+
+    (o?'':'<div style="font-size:12px;color:#8a5a00;margin:4px 0">لسه ماحددتش رصيد البداية. الرصيد ده يبدأ من صفر. حدده من تبويب العجز.</div>')+
+    (cl?'<div class="muted" style="font-size:12px">آخر جرد فعلي: '+F(cl.bal)+' في '+E(cl.d)+'</div>':'')+
+    '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0"><div style="background:#eef7f3;border-radius:12px;padding:10px"><small class="muted">ليا بره (مدينون)</small><div class="big" style="color:#0f7a63">'+F(d.recv)+'</div></div><div style="background:#fbf1ef;border-radius:12px;padding:10px"><small class="muted">عليا (دائنون)</small><div class="big" style="color:#b3261e">'+F(d.pay)+'</div></div></div>'+
+    row("رصيد المكتب + ليا بره − عليا","<span dir='ltr'>"+F(b)+" + "+F(d.recv)+" − "+F(d.pay)+"</span>")+row("صافي المركز المالي",F(pos)+' '+E(c),col(pos),1)+
+    periodBlock(c,"النهارده",td)+periodBlock(c,"الشهر ("+E(mo)+")",mn)+
+    '<div class="muted" style="font-size:12px;margin-top:8px">الرصيد بالفعل بعد خصم رسوم البنك المسجلة على كل عملية، فمتتخصمش مرتين. صافي الربح = العمولات والدخل − رسوم البنك − المصروفات.</div></div>'});
+  return h}
+/* debts */
+const DF={k:"recv"};
+function debts(){const u=U(),F=u.F,E=u.E,cs_=curs();
+  const open=L().debts.filter(d=>debtLeft(d)>0.004).sort((a,b)=>(a.due||"9")<(b.due||"9")?-1:1),done=L().debts.filter(d=>debtLeft(d)<=0.004);
+  const item=d=>{const left=debtLeft(d),late=d.due&&d.due<u.today()&&left>0.004;return '<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+E(d.who)+'</b><b style="color:'+(d.k==="recv"?"#0f7a63":"#b3261e")+'">'+F(left)+' '+E(d.c)+'</b></div><div class="muted" style="font-size:12px">'+(d.k==="recv"?"ليا عنده":"عليا ليه")+' · الأصل '+F(d.a)+' · من '+E(d.d)+(d.due?' · الاستحقاق '+E(d.due):'')+(late?' <span style="color:#b3261e">متأخر</span>':'')+(d.n?' · '+E(d.n):'')+'</div>'+((d.paid||[]).length?'<div class="muted" style="font-size:12px">'+d.paid.map(p=>'سداد '+F(p.a)+' في '+E(p.d)).join(" · ")+'</div>':'')+
+    '<div style="display:flex;gap:6px;margin-top:6px">'+(left>0.004?'<button class="chip" onclick="ykDebtPay(\''+d.id+'\')">تسجيل سداد</button>':'<span class="muted" style="font-size:12px">اتسدد بالكامل</span>')+'<button class="chip" aria-label="حذف" onclick="ykDebtDel(\''+d.id+'\')">حذف</button></div></div>'};
+  const tot=cs_.map(c=>{const d=dsum(c);return d.recv||d.pay?'<div class="muted" style="font-size:13px">'+E(c)+': ليا '+F(d.recv)+' · عليا '+F(d.pay)+' · الفرق <b style="color:'+col(d.recv-d.pay)+'">'+F(d.recv-d.pay)+'</b></div>':''}).join("");
+  return '<div class="card"><b>إضافة دين</b><div class="chips" style="margin:8px 0"><button class="chip'+(DF.k==="recv"?" on":"")+'" onclick="ykDebtKind(\'recv\')">ليا بره</button><button class="chip'+(DF.k==="pay"?" on":"")+'" onclick="ykDebtKind(\'pay\')">عليا</button></div>'+
+  '<input class="input" id="dW" maxlength="60" placeholder="'+(DF.k==="recv"?"مين عليه ليا فلوس":"لمين عليا فلوس")+'"><select class="input" id="dC">'+cs_.map(c=>'<option value="'+E(c)+'">'+E(c)+'</option>').join("")+'</select><input class="input" id="dA" inputmode="decimal" placeholder="المبلغ"><label class="muted" style="font-size:12px;display:block;margin:4px 4px 0">تاريخ الاستحقاق (اختياري)</label><input class="input" type="date" id="dD"><input class="input" id="dN" maxlength="80" placeholder="ملاحظة (اختياري)"><button class="primary" style="width:100%" onclick="ykDebtAdd()">حفظ</button></div>'+
+  (tot?'<div class="card"><b>الإجمالي</b>'+tot+'</div>':'')+
+  '<div class="title" style="font-size:16px">المفتوحة</div>'+(open.length?open.map(item).join(""):'<p class="muted">مفيش ديون مفتوحة.</p>')+(done.length?'<div class="title" style="font-size:16px">اتسددت</div>'+done.map(item).join(""):'')}
+const num=s=>{const n=parseFloat(String(s||"").replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(",","."));return isFinite(n)?n:null};
+const gv=id=>((document.getElementById(id)||{}).value||"").trim();
+window.ykDebtKind=function(k){DF.k=k;U().rr()};
+window.ykDebtAdd=function(){const u=U(),a=num(gv("dA")),who=gv("dW");if(!who)return msg("اكتب الاسم");if(a==null||a<=0)return msg("اكتب المبلغ");
+  L().debts.push({id:u.nid(),k:DF.k,who:who,a:a,c:gv("dC")||"SAR",d:u.today(),due:gv("dD")||"",n:gv("dN"),paid:[],u:Date.now()});u.save();msg("اتسجل");u.rr()};
+window.ykDebtDel=function(id){if(!confirm("حذف الدين ده؟ (سدادات الدين المسجلة في الرصيد هتفضل)"))return;const l=L();l.debts=l.debts.filter(x=>x.id!==id);l.del=(l.del||[]).concat([id]);U().save();U().rr()};
+window.ykDebtPay=function(id){const d=L().debts.find(x=>x.id===id);if(!d)return;const u=U(),left=debtLeft(d);
+  openModal('<button class="close" aria-label="إغلاق" onclick="closeModal()">×</button><h3>تسجيل سداد</h3><p>'+u.E(d.who)+' · المتبقي '+u.F(left)+' '+u.E(d.c)+'</p><input class="input" id="dPA" inputmode="decimal" value="'+left+'"><p class="muted" style="font-size:12px">'+(d.k==="recv"?"المبلغ هيدخل رصيد المكتب.":"المبلغ هيتخصم من رصيد المكتب.")+'</p><button class="primary" style="width:100%" onclick="ykDebtPayGo(\''+id+'\')">تأكيد السداد</button>')};
+window.ykDebtPayGo=function(id){const d=L().debts.find(x=>x.id===id);if(!d)return;const u=U(),a=num(gv("dPA")),left=debtLeft(d);if(a==null||a<=0)return msg("اكتب المبلغ");if(a>left+0.004)return msg("المبلغ أكبر من المتبقي");
+  d.paid=(d.paid||[]).concat([{d:u.today(),a:a}]);d.u=Date.now();
+  L().e.push({id:u.nid(),d:u.today(),c:d.c,t:"settle",a:d.k==="recv"?a:-a,f:0,p:null,n:(d.k==="recv"?"استلام من ":"سداد إلى ")+d.who,w:d.who,u:Date.now()});
+  u.save();closeModal();msg("اتسجل السداد");u.rr()};
+/* statement with running balance */
+let SC="";
+function stmtRows(c,from,to){const u=U(),o=L().open[c],od=o?o.d:"0000-00-00";let b=o?o.bal:0;const rows=[];
+  L().e.filter(e=>e.c===c&&e.d>od).sort((a,b2)=>a.d<b2.d?-1:a.d>b2.d?1:(a.u||0)-(b2.u||0)).forEach(e=>{const ch=u.netOf(e)+(e.t==="settle"?e.a:0);b+=ch;rows.push({e:e,ch:ch,b:b})});
+  const before=rows.filter(r=>from&&r.e.d<from);const start=before.length?before[before.length-1].b:(o?o.bal:0);
+  return{start:start,open:o,rows:rows.filter(r=>(!from||r.e.d>=from)&&(!to||r.e.d<=to))}}
+function desc(e){const T=U().TY,F=U().F;if(e.t==="settle")return e.n||"سداد دين";const base=T[e.t]+(e.w?" · "+e.w:"");if(e.t==="service")return base+" · دخل "+F(e.a);if(e.t==="expense")return base+" · "+F(e.a);if(e.t==="adjust")return base;return base+" · مبلغ "+F(e.a)+" · عمولة "+F(e.f||0)+" · رسوم "+F(K.costOf(e))}
+function stmt(){const u=U(),F=u.F,E=u.E,cs_=curs();if(!SC||cs_.indexOf(SC)<0)SC=cs_[0];const r=stmtRows(SC);
+  let h='<div class="chips" style="margin-bottom:8px">'+cs_.map(c=>'<button class="chip'+(c===SC?" on":"")+'" onclick="ykStmtC(\''+E(c)+'\')">'+E(c)+'</button>').join("")+'</div>';
+  const cur=r.rows.length?r.rows[r.rows.length-1].b:(r.open?r.open.bal:0);
+  h+='<div class="card"><small class="muted">رصيد المكتب الحالي</small><div class="big" style="font-size:28px;color:'+col(cur)+'">'+F(cur)+' '+E(SC)+'</div>'+(r.open?'<div class="muted" style="font-size:12px">البداية: '+F(r.open.bal)+' في '+E(r.open.d)+'</div>':'<div class="muted" style="font-size:12px">من غير رصيد بداية (يبدأ من صفر)</div>')+'</div>';
+  const rows=r.rows.slice(-150).reverse();
+  if(!rows.length)return h+'<p class="muted">مفيش حركة بعد.</p>';
+  h+=rows.map(x=>'<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px"><span style="font-size:13px">'+E(desc(x.e))+'</span><b style="color:'+col(x.ch)+'" dir="ltr">'+sgn(x.ch,F)+'</b></div><div style="display:flex;justify-content:space-between;margin-top:4px"><span class="muted" style="font-size:12px">'+E(x.e.d)+(x.e.n&&x.e.t!=="settle"?" · "+E(x.e.n):"")+'</span><span style="font-size:13px">الرصيد بعدها <b>'+F(x.b)+'</b></span></div></div>').join("");
+  if(r.rows.length>150)h+='<p class="muted" style="font-size:12px">معروض آخر 150 حركة. الـ PDF فيه حركة الشهر كاملة.</p>';
+  return h}
+window.ykStmtC=function(c){SC=c;U().rr()};
+window.ykOff95={sum:sum,debts:debts,stmt:stmt};
+/* combined PDF */
+window.ykOffPdf=function(){
+  const u=U(),F=u.F,T=u.T,m=T.month||u.today().slice(0,7),first=m+"-01",last=m+"-31";
+  const W=1240,H=1754,M=48,pages=[];let cv,cx,y;const FT="Tahoma,Arial,sans-serif";
+  const np=()=>{cv=document.createElement("canvas");cv.width=W;cv.height=H;cx=cv.getContext("2d");cx.fillStyle="#fff";cx.fillRect(0,0,W,H);cx.direction="rtl";cx.textAlign="right";y=110;pages.push(cv)};
+  const line=(t,f,c2,gap)=>{if(y>H-90)np();cx.font=f||("26px "+FT);cx.fillStyle=c2||"#123c3a";cx.textAlign="right";cx.fillText(t,W-M,y);y+=gap||40};
+  const two=(l,r,f,c2,gap)=>{if(y>H-90)np();cx.font=f||("26px "+FT);cx.fillStyle=c2||"#123c3a";cx.textAlign="right";cx.fillText(l,W-M,y);cx.textAlign="left";cx.fillText(r,M,y);y+=gap||40};
+  const hr=()=>{cx.strokeStyle="#dfe9e5";cx.lineWidth=2;cx.beginPath();cx.moveTo(M,y-28);cx.lineTo(W-M,y-28);cx.stroke()};
+  const all=curs().filter(c=>L().e.some(e=>e.c===c)||L().debts.some(d=>d.c===c));
+  if(!all.length)return msg("مفيش بيانات للتقرير");
+  np();line("تقرير حسابات المكتب","bold 46px "+FT,null,60);line("الفترة: "+m+"   ·   اتعمل في "+u.today(),"24px "+FT,"#5b6f6b",56);
+  const fin=[];
+  all.forEach(c=>{const list=L().e.filter(e=>e.c===c&&e.d.slice(0,7)===m),s=K.sumDay(list),d=dsum(c),b=bal(c),pos=u.R2(b+d.recv-d.pay),st=stmtRows(c,first,last),ob=opsBreak(c,list);
+    line("العملة: "+c,"bold 36px "+FT,"#0f7a63",56);
+    line("رصيد المكتب الحالي: "+F(b)+"   ·   رصيد أول الشهر: "+F(st.start),"bold 28px "+FT,null,48);
+    const lb={deposit:"إيداعات",withdraw:"سحوبات",transfer:"تحويلات"};
+    Object.keys(ob).forEach(t=>line(lb[t]+": "+ob[t].n+" عملية · بمبلغ "+F(ob[t].a)+" · عمولة "+F(ob[t].f)+" · رسوم بنك "+F(ob[t].cost),"24px "+FT,null,38));
+    y+=8;hr();
+    two("العمولات والدخل",F(s.inc));two("رسوم البنك على التحويل والإيداع","- "+F(s.cost));two("مصروفات المكتب","- "+F(s.exp));
+    two(s.net<0?"صافي الخسارة":"صافي الربح",F(Math.abs(s.net))+" "+c,"bold 30px "+FT,s.net<0?"#b3261e":"#0f7a63",54);
+    fin.push({c:c,s:s,d:d,b:b,pos:pos});
+    line("كشف الحساب (برصيد بعد كل حركة)","bold 30px "+FT,null,50);
+    two("رصيد أول الشهر",F(st.start),"24px "+FT,"#5b6f6b",38);
+    st.rows.forEach(x=>{const t=x.e.d.slice(5)+"  "+desc(x.e);two(t.length>62?t.slice(0,60)+"…":t,sgn(x.ch,F)+"   |   "+F(x.b),"22px "+FT,x.ch<0?"#b3261e":null,34)});
+    y+=24;
+    const od=L().debts.filter(x=>x.c===c&&debtLeft(x)>0.004);
+    if(od.length){line("الديون المفتوحة","bold 30px "+FT,null,50);od.forEach(x=>two((x.k==="recv"?"ليا عند ":"عليا ل")+x.who+(x.due?" (استحقاق "+x.due+")":""),F(debtLeft(x)),"24px "+FT,x.k==="recv"?"#0f7a63":"#b3261e",36))}
+    y+=40});
+  np();line("الخلاصة النهائية · "+m,"bold 44px "+FT,null,70);
+  fin.forEach(f=>{line("العملة: "+f.c,"bold 34px "+FT,"#0f7a63",56);hr();
+    two("العمولات والدخل",F(f.s.inc),"26px "+FT,null,42);
+    two("رسوم البنك (مخصومة)","- "+F(f.s.cost),"26px "+FT,null,42);
+    two(f.s.net<0?"صافي الخسارة بعد الرسوم والمصروفات":"صافي الربح بعد الرسوم والمصروفات",F(Math.abs(f.s.net))+" "+f.c,"bold 30px "+FT,f.s.net<0?"#b3261e":"#123c3a",54);
+    two("رصيد المكتب الحالي",F(f.b),"26px "+FT,null,42);
+    two("ليا بره (مدينون)","+ "+F(f.d.recv),"26px "+FT,"#0f7a63",42);
+    two("عليا (مديونية)","- "+F(f.d.pay),"26px "+FT,"#b3261e",42);
+    two("صافي المركز المالي",F(f.pos)+" "+f.c,"bold 34px "+FT,f.pos<0?"#b3261e":"#123c3a",70)});
+  const jp=pages.map(c=>{const s=atob(c.toDataURL("image/jpeg",.85).split(",")[1]),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a});
+  const enc=new TextEncoder(),parts=[],off=[];let len=0;const put=x=>{const v=typeof x==="string"?enc.encode(x):x;parts.push(v);len+=v.length};
+  const n=jp.length;put("%PDF-1.4\n");const obj=(i,f)=>{off[i]=len;put(i+" 0 obj\n");f();put("\nendobj\n")};
+  obj(1,()=>put("<</Type/Catalog/Pages 2 0 R>>"));obj(2,()=>put("<</Type/Pages/Count "+n+"/Kids["+jp.map((_,i)=>(3+i*3)+" 0 R").join(" ")+"]>>"));
+  jp.forEach((a,i)=>{const p=3+i*3,im=p+1,ct=p+2,c3="q 595 0 0 842 0 0 cm /Im0 Do Q";
+    obj(p,()=>put("<</Type/Page/Parent 2 0 R/MediaBox[0 0 595 842]/Resources<</XObject<</Im0 "+im+" 0 R>>>>/Contents "+ct+" 0 R>>"));
+    obj(im,()=>{put("<</Type/XObject/Subtype/Image/Width "+W+"/Height "+H+"/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length "+a.length+">>\nstream\n");put(a);put("\nendstream")});
+    obj(ct,()=>put("<</Length "+c3.length+">>\nstream\n"+c3+"\nendstream"))});
+  const xo=len,tn=3+n*3;put("xref\n0 "+tn+"\n0000000000 65535 f \n");for(let i=1;i<tn;i++)put(String(off[i]).padStart(10,"0")+" 00000 n \n");
+  put("trailer\n<</Size "+tn+"/Root 1 0 R>>\nstartxref\n"+xo+"\n%%EOF");
+  const blob=new Blob(parts,{type:"application/pdf"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="yomak-office-"+m+".pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);msg("تم حفظ التقرير");
+  return{pages:n,bytes:len,blob:blob}};
+window.ykLPdf=window.ykOffPdf;
+})();
