@@ -1,0 +1,2 @@
+-- security: notify_user / push_user are internal (called by definer triggers). Block direct RPC use by clients.
+do $$ declare r record; begin for r in select p.oid::regprocedure as f from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and p.proname in ('notify_user','push_user') loop execute 'revoke execute on function '||r.f||' from public, anon, authenticated'; end loop; end $$;
