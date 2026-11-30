@@ -1,15 +1,16 @@
-/* v100: admin dashboard is monitoring only. Lists all public content (posts, comments, reels, listings, jobs, services) and a per-user activity view. No delete or ban buttons here. Private data (finance, private chats, office accounting) is never read. */
+/* v100: admin dashboard is monitoring only. Lists all public content (posts, comments, reels, listings, jobs, services) and a per-user activity view. Actions go through modBtns (reason required). Private data (finance, private chats, office accounting) is never read. */
 (function(){
 if(typeof dsh==="undefined"||typeof dshSet!=="function")return;
 const K=Object.assign({},DSH_KINDS,{comments:["التعليقات","post_comments","body","comment"],rcomments:["تعليقات الريلز","reel_comments","body","comment"]});
 const txt=(x,f)=>{const v=x[f]!=null?x[f]:(x.body!=null?x.body:(x.text!=null?x.text:(x.content!=null?x.content:(x.caption!=null?x.caption:x.title))));return((v||"")+"").slice(0,160)};
-const card=(x,f,extra)=>'<div class="dshr"><b>'+esc(txt(x,f)||"—")+'</b><p class="muted" style="margin:2px 0">'+esc(nmOf(x.user_id))+' · '+agoAr(x.created_at)+'</p><div class="chips"><button class="chip" onclick="dshAct(\''+x.user_id+'\')">نشاط الكاتب</button><button class="chip" onclick="openPage(\'user\',{id:\''+x.user_id+'\'})">فتح الملف</button></div>'+(extra||"")+'</div>';
+let TB='';const card=(x,f,extra)=>'<div class="dshr"><b>'+esc(txt(x,f)||"—")+'</b><p class="muted" style="margin:2px 0">'+esc(nmOf(x.user_id))+' · '+agoAr(x.created_at)+'</p><div class="chips"><button class="chip" onclick="dshAct(\''+x.user_id+'\')">نشاط الكاتب</button><button class="chip" onclick="openPage(\'user\',{id:\''+x.user_id+'\'})">فتح الملف</button></div>'+(extra||"")+(window.modBtns?window.modBtns(x,TB):"")+'</div>';
 window.dshContent=async function(){
   if(!K[dsh.kind])dsh.kind="posts";
-  const k=K[dsh.kind];
+  if(window.modPanel&&/^m(log|ban|apl)$/.test(dsh.kind))return window.modPanel(dsh.kind);
+  const k=K[dsh.kind];TB=k[1];
   const r=await sb("/rest/v1/"+k[1]+"?select=*&order=created_at.desc&limit=40")||[];dsh.items=r;
   try{await loadNames(r.map(x=>x.user_id))}catch(e){}
-  dshSet('<p class="muted">مراقبة فقط: كل المحتوى العام، بدون أي إجراء. الخاص مقفول.</p><div class="chips">'+Object.keys(K).map(x=>'<button class="chip '+(dsh.kind===x?"on":"")+'" onclick="dsh.kind=\''+x+'\';dshLoad()">'+K[x][0]+'</button>').join("")+'</div>'+(r.length?r.map(x=>card(x,k[2])).join(""):'<div class="card empty"><b>لا يوجد محتوى</b></div>'));
+  dshSet('<p class="muted">كل المحتوى العام. أي حذف أو تقييد يحتاج نوع مخالفة وسبب، ويُسجَّل ويُبلَّغ صاحبه. الخاص مقفول.</p><div class="chips">'+Object.keys(K).map(x=>'<button class="chip '+(dsh.kind===x?"on":"")+'" onclick="dsh.kind=\''+x+'\';dshLoad()">'+K[x][0]+'</button>').join("")+'<button class="chip" onclick="dsh.kind=\'mlog\';dshLoad()">سجل الإشراف</button><button class="chip" onclick="dsh.kind=\'mban\';dshLoad()">المقيّدون</button><button class="chip" onclick="dsh.kind=\'mapl\';dshLoad()">الاعتراضات</button></div>'+(r.length?r.map(x=>card(x,k[2])).join(""):'<div class="card empty"><b>لا يوجد محتوى</b></div>'));
 };
 window.dshUsers=async function(){
   const q=dsh.uq.trim().replace(/[%,()*]/g,"");

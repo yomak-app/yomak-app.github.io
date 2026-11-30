@@ -1,0 +1,37 @@
+/* v102: moderation within standard UGC rules. Admin delete/ban/hide go through server functions that require a category and a written reason, write an insert-only admin log, and notify the user. Users can appeal; admins can reinstate. Private data stays out of reach. */
+(function(){
+if(typeof formModal!=="function"||typeof sb!=="function")return;
+const CATS=[["spam","سبام"],["hate","كراهية أو تمييز"],["harassment","تحرش أو تنمر"],["violence","عنف أو تهديد"],["sexual","محتوى جنسي"],["scam","احتيال"],["impersonation","انتحال شخصية"],["illegal","مخالفة قانونية"],["other","مخالفة أخرى للسياسة"]];
+const TBL={posts:"post",post_comments:"comment",reels:"reel",reel_comments:"reel_comment",market_listings:"listing",service_posts:"service",job_posts:"job",events:"event"};
+const form=(title,extra,ok,label)=>formModal(title,extra+selF("mCat","نوع المخالفة",CATS,"other")+inp("mWhy","السبب (10 أحرف على الأقل، يظهر في السجل)","",{area:1,rows:3,max:250})+'<p class="muted">الإجراء للمخالفات فقط. يُسجَّل في سجل الإشراف ويُبلَّغ صاحب الحساب وله حق الاعتراض.</p><p id="mErr" class="muted" style="color:#b0352d"></p>',()=>{const w=val("mWhy");if(w.length<10){el("mErr").textContent="اكتب السبب (10 أحرف على الأقل)";return false}ok(val("mCat"),w);return false},{save:label});
+const run=async(fn,done)=>{try{await fn();closeModal();msg("تم وتم تسجيله في السجل");done&&done()}catch(e){const m=el("mErr");if(m)m.textContent="⚠️ "+sbErr(e).slice(0,120);else msg(sbErr(e).slice(0,90))}};
+const redraw=()=>{try{if(typeof dshLoad==="function"&&typeof dsh!=="undefined"&&current==="admin"||curPage()==="dash")dshLoad()}catch(e){}try{cl.rlist=null;cl.blist=null;refresh()}catch(e){}};
+window.modDelete=function(kind,id){if(!kind||!id)return;form("حذف محتوى مخالف","",(c,w)=>run(()=>sb("/rest/v1/rpc/mod_delete",{method:"POST",body:{kind:kind,target:id+"",cat:c,reason:w}}),redraw),"تأكيد الحذف")};
+window.banModal=function(u,rep){if(!UUID_RE.test(u+""))return;form("تقييد حساب",selF("bDur","المدة",[["1","يوم"],["3","3 أيام"],["7","أسبوع"],["30","شهر"],["0","دائم"]],"1"),(c,w)=>run(async()=>{await sb("/rest/v1/rpc/mod_ban",{method:"POST",body:{u:u,days:Number(val("bDur")),cat:c,reason:w}});if(rep&&typeof repClose==="function")await repClose(rep)},redraw),"تأكيد التقييد")};
+window.unban=function(id){formModal("رفع التقييد",inp("mWhy","سبب رفع التقييد","",{max:200})+'<p id="mErr" class="muted" style="color:#b0352d"></p>',()=>{const w=val("mWhy");if(w.length<5){el("mErr").textContent="اكتب السبب";return false}run(()=>sb("/rest/v1/rpc/mod_unban",{method:"POST",body:{bid:Number(id),note:w}}),redraw);return false},{save:"رفع التقييد"})};
+window.modAppealNo=function(id){formModal("رفض الاعتراض",inp("mWhy","سبب القرار (يصل للمستخدم)","",{max:200})+'<p id="mErr" class="muted" style="color:#b0352d"></p>',()=>{const w=val("mWhy");if(w.length<5){el("mErr").textContent="اكتب السبب";return false}run(()=>sb("/rest/v1/rpc/mod_appeal_reject",{method:"POST",body:{aid:Number(id),note:w}}),()=>dshLoad());return false},{save:"تأكيد الرفض"})};
+window.modUnbanUser=async function(u){try{const b=await sb("/rest/v1/bans?select=id&user_id=eq."+encodeURIComponent(u)+"&order=id.desc&limit=1");if(b&&b[0])unban(b[0].id);else msg("لا يوجد تقييد")}catch(e){msg(sbErr(e).slice(0,80))}};
+/* reports: delete content with reason */
+const KM={post:"post",comment:"comment",service:"service",office:"office",property:"property",review:"review"};
+window.repDelete=function(id){const t=(cl.rlist||[]).find(x=>Number(x.id)===Number(id));if(!t)return;const k=KM[t.kind];
+ if(k&&/^[0-9a-f-]{36}$/i.test(t.target+""))return form("حذف محتوى مخالف","",(c,w)=>run(async()=>{await sb("/rest/v1/rpc/mod_delete",{method:"POST",body:{kind:k,target:t.target,cat:c,reason:w}});await repClose(id)},redraw),"تأكيد الحذف");
+ form("حذف محتوى مخالف","",(c,w)=>run(async()=>{const m={message:["messages"],dm:["dm_messages"],group:["groups"]}[t.kind];if(!m)throw new Error("هدف غير صالح");await delRow("/rest/v1/"+m[0]+"?id=eq."+encodeURIComponent(t.target));await logAdmin("mod_delete",t.author,t.kind+" | "+c+" | "+w);await repClose(id)},redraw),"تأكيد الحذف")};
+/* admin buttons for the dashboard cards */
+window.modBtns=function(x,table){const k=TBL[table];let h="";if(k&&x.id!=null)h+='<button class="chip" onclick="modDelete(\''+k+'\',\''+esc(x.id)+'\')">حذف (مخالفة)</button>';if(x.user_id&&x.user_id!==(cs()||{}).uid)h+='<button class="chip" onclick="banModal(\''+x.user_id+'\')">تقييد الحساب</button>';return'<div class="chips">'+h+"</div>"};
+/* audit log, active bans and appeals */
+window.modPanel=async function(kind){
+ const A={"mlog":"سجل الإشراف","mban":"الحسابات المقيّدة","mapl":"الاعتراضات"};
+ const chips='<div class="chips">'+Object.keys(A).map(x=>'<button class="chip '+(dsh.kind===x?"on":"")+'" onclick="dsh.kind=\''+x+'\';dshLoad()">'+A[x]+"</button>").join("")+'<button class="chip" onclick="dsh.kind=\'posts\';dshLoad()">رجوع</button></div>';
+ let h="";
+ try{
+ if(kind==="mlog"){const r=await sb("/rest/v1/admin_log?select=*&order=id.desc&limit=80")||[];try{await loadNames(r.map(x=>x.admin).concat(r.map(x=>x.target_user)).filter(Boolean))}catch(e){}
+  h=r.length?r.map(x=>'<div class="dshr"><b>'+esc(x.action)+'</b> · '+esc(nmOf(x.admin))+(x.target_user?' → '+esc(nmOf(x.target_user)):"")+'<p class="muted" style="margin:2px 0">'+esc(x.details||"")+" · "+agoAr(x.created_at)+"</p></div>").join(""):'<div class="card empty"><b>السجل فاضي</b></div>'}
+ else if(kind==="mban"){const r=(await sb("/rest/v1/bans?select=*&order=id.desc&limit=60")||[]).filter(b=>!b.until||new Date(b.until)>Date.now());try{await loadNames(r.map(x=>x.user_id))}catch(e){}
+  h=r.length?r.map(x=>'<div class="dshr"><b>'+esc(nmOf(x.user_id))+'</b><p class="muted" style="margin:2px 0">'+esc(x.reason||"")+" · "+(x.until?"حتى "+when(x.until):"دائم")+'</p><div class="chips"><button class="chip" onclick="unban('+Number(x.id)+')">رفع التقييد</button></div></div>').join(""):'<div class="card empty"><b>لا توجد حسابات مقيّدة</b></div>'}
+ else{const r=await sb("/rest/v1/appeals?select=*&order=id.desc&limit=40")||[];try{await loadNames(r.map(x=>x.user_id))}catch(e){}
+  h=r.length?r.map(x=>'<div class="dshr"><b>'+esc(nmOf(x.user_id))+'</b> · '+({open:"مفتوح",upheld:"تم تأكيد القرار",reinstated:"تم رفع التقييد"}[x.status]||"")+'<p style="margin:4px 0">'+esc(x.message)+'</p><p class="muted" style="margin:2px 0">'+agoAr(x.created_at)+(x.admin_note?" · "+esc(x.admin_note):"")+"</p>"+(x.status==="open"?'<div class="chips"><button class="chip" onclick="modUnbanUser(\''+x.user_id+'\')">رفع التقييد</button><button class="chip" onclick="modAppealNo('+Number(x.id)+')">رفض الاعتراض</button></div>':"")+"</div>").join(""):'<div class="card empty"><b>لا توجد اعتراضات</b></div>'}
+ }catch(e){h='<p class="muted">'+esc(sbErr(e).slice(0,100))+"</p>"}
+ dshSet(chips+h)};
+/* user side: appeal */
+window.appealModal=function(){formModal("اعتراض على التقييد",inp("apMsg","اشرح ليه القرار غلط (5 أحرف على الأقل)","",{area:1,rows:4,max:500})+'<p id="apErr" class="muted" style="color:#b0352d"></p>',()=>{const m=val("apMsg");if(m.length<5){el("apErr").textContent="اكتب رسالتك";return false}sb("/rest/v1/appeals",{method:"POST",prefer:"return=minimal",body:{message:m}}).then(()=>{closeModal();msg("وصل اعتراضك وهيتراجع")}).catch(e=>{const x=el("apErr");if(x)x.textContent="⚠️ "+(/duplicate|unique|23505/i.test(sbErr(e))?"عندك اعتراض مفتوح بالفعل":sbErr(e).slice(0,100))});return false},{save:"إرسال الاعتراض"})};
+})();

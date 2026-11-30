@@ -47,5 +47,5 @@ const oldRender=PAGES.user.render;
 PAGES.user.render=function(e){if(!cs())return authCard();const t=cl.pp[e.id];if(!t)return oldRender.apply(this,arguments);return view(e.id,false,t)};
 const oldProfile=window.profile;
 window.profile=function(){const s=cs();if(!s)return oldProfile.apply(this,arguments);cl.me||cl.meTs||loadMe();const t={...cl.me||{name:s.name},id:s.uid};(fd.u.id!==s.uid||null===fd.u.list&&!fd.u.busy)&&setTimeout(()=>loadUserPosts(s.uid),0);
- return(banActive()?'<div class="card alertbox"><b>⛔ '+esc(banMsg())+"</b></div>":"")+view(s.uid,true,t)};
+ return(banActive()?'<div class="card alertbox"><b>⛔ '+esc(banMsg())+'</b><div style="margin-top:8px"><button class="bt" onclick="appealModal()">تقديم اعتراض</button></div></div>':"")+view(s.uid,true,t)};
 })();
