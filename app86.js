@@ -121,8 +121,8 @@ window.ykLClose=function(c){const d=(document.getElementById("gD_"+c)||{}).value
   const o=L.open[c];if(o&&d<=o.d)return msg("التاريخ لازم يكون بعد بداية الحساب");
   L.closes=L.closes.filter(x=>!(x.c===c&&x.d===d));L.closes.push({id:nid(),c:c,d:d,bal:v,u:Date.now()});save();rr()};
 function tabRules(){
-  let h='<div class="card"><p class="muted">القواعد بتحسب الخصم عليك تلقائي لكل عملية (مبلغ ثابت و/أو نسبة). مثلا: تحويل بالريال: خصم 1.5. تقدر تعدل الخصم في أي عملية لوحدها.</p></div>';
-  h+='<div class="card"><b>قوالب الرسوم لكل بنك (اختيارية)</b><p class="desc">الأرقام من جداول الرسوم الرسمية المنشورة بس. الزرار بيعبّي الخانات ولا يتطبق إلا لما تدوس "حفظ". السعودية: الأرقام بدون ضريبة 15% وأنا ضفتها في الخانة. أي بنك مكتوب "غير مؤكد" ما اتحطش له رقم.</p>'+PRE.map((x,i)=>'<div style="border-top:1px solid #e5ece8;padding:8px 0"><b>'+x.f+" "+x.n+'</b> <span class="desc" style="font-size:12px">'+(x.ok?"مؤكد · "+x.d:"غير مؤكد")+'</span><div class="desc" style="font-size:12px">'+x.t+'</div>'+(x.ok?x.b.map((q,j)=>'<button class="secondary" style="width:100%;margin-top:6px" onclick="ykLPreset('+i+','+j+')">'+q.l+'</button>').join(""):"")+(x.u?'<div class="desc" style="font-size:11px;word-break:break-all">'+x.u+'</div>':"")+'</div>').join("")+'</div>';
+  let h='<div class="card"><p class="muted">القواعد بتحسب الخصم على كل عملية تلقائي. تقدر تعدله في أي عملية لوحدها.</p>'+bankPicker()+'</div>';
+
   currencies().forEach(c=>{h+='<div class="card"><b>'+E(c)+'</b>'+OPS.map(t=>{const r=rule(c,t)||{fix:0,pct:0};return '<div style="display:flex;gap:6px;align-items:center;margin-top:8px"><span style="min-width:62px">'+TY[t]+'</span><input class="input" style="margin:0" id="rf_'+c+'_'+t+'" inputmode="decimal" placeholder="ثابت" value="'+(r.fix||"")+'"><input class="input" style="margin:0" id="rp_'+c+'_'+t+'" inputmode="decimal" placeholder="%" value="'+(r.pct||"")+'"></div>'}).join("")+'<button class="primary" style="width:100%;margin-top:10px" onclick="ykLRuleSave(\''+c+'\')">حفظ قواعد '+E(c)+'</button></div>'});
   h+='<div class="card"><b>إضافة عملة</b><input class="input" id="lNC" maxlength="4" placeholder="كود العملة مثل USD" style="text-transform:uppercase"><button class="secondary" onclick="ykLCur()">إضافة</button></div>';
   return h}
@@ -136,8 +136,18 @@ const PRE=[
 {f:"🇪🇬",n:"إنستاباي (شبكة المدفوعات)",ok:1,d:"من 1/4/2025",u:"instapay.eg/?lang=en",t:"تحويل: 0.1% من المبلغ، أدنى 0.5 وأقصى 20 جنيه. التطبيق بيحسب 0.1% بس (من غير الحد الأدنى والأقصى).",b:[{l:"تحويل إنستاباي 0.1%",c:"EGP",v:{transfer:[0,0.1]}}]},
 {f:"🇪🇬",n:"بنك مصر، CIB، القاهرة، QNB، الإسكندرية",ok:0,t:"ما لقيتش رقم رسمي واضح للتحويل أو الإيداع يتأكد منه (الجداول مشوّهة أو الخبر مش من البنك). مراجعة جدول البنك مباشرة."}
 ];
-window.ykLPreset=function(i,j){const q=PRE[i].b[j];if(!currencies().includes(q.c)){L.cur=L.cur||[];if(L.cur.indexOf(q.c)<0)L.cur.push(q.c);save();rr()}
- setTimeout(()=>{Object.keys(q.v).forEach(t=>{const a=document.getElementById("rf_"+q.c+"_"+t),b2=document.getElementById("rp_"+q.c+"_"+t);if(a)a.value=q.v[t][0]?Math.round(q.v[t][0]*1000)/1000:"";if(b2)b2.value=q.v[t][1]||""});msg("اتعبّت الخانات، دوس حفظ لو موافق")},60)};
+let bkOpen=false,bkSel=-1;
+function bankPicker(){
+  if(!bkOpen)return '<button class="secondary" style="width:100%" onclick="ykLBank(-2)">🏦 اختر بنك</button>';
+  let h='<b>🏦 اختر بنك</b>';
+  if(bkSel<0){h+='<div class="desc" style="margin:4px 0 6px">اختار بنك وهتتحط رسومه الرسمية في القواعد. تقدر تعدلها بعد كده.</div>'+PRE.map((x,i)=>'<button class="secondary" style="width:100%;margin-top:6px;display:flex;justify-content:space-between" onclick="ykLBank('+i+')"><span>'+x.f+" "+x.n+'</span><span class="desc" style="font-size:12px">'+(x.ok?"مؤكد":"غير مؤكد")+'</span></button>').join("")+'<button class="chip" style="margin-top:8px" onclick="ykLBank(-3)">إغلاق</button>';return h}
+  const x=PRE[bkSel];
+  h+='<div style="margin-top:6px"><b>'+x.f+" "+x.n+'</b> <span class="desc" style="font-size:12px">'+(x.ok?"مؤكد · "+x.d:"غير مؤكد")+'</span></div><div class="desc" style="font-size:13px;margin-top:4px">'+x.t+'</div>'+(x.ok?x.b.map((q,j)=>'<button class="primary" style="width:100%;margin-top:8px" onclick="ykLApply('+bkSel+','+j+')">'+q.l+'</button>').join(""):"")+(x.u?'<div class="desc" style="font-size:11px;word-break:break-all;margin-top:6px">المصدر: '+x.u+'</div>':"")+'<button class="chip" style="margin-top:8px" onclick="ykLBank(-2)">رجوع للبنوك</button>';
+  return h}
+window.ykLBank=function(i){if(i===-2){bkOpen=true;bkSel=-1}else if(i===-3){bkOpen=false;bkSel=-1}else bkSel=i;rr()};
+window.ykLApply=function(i,j){const q=PRE[i].b[j];L.cur=L.cur||[];if(L.cur.indexOf(q.c)<0&&!currencies().includes(q.c))L.cur.push(q.c);
+  Object.keys(q.v).forEach(t=>{const f=Math.round(q.v[t][0]*1000)/1000,pc=q.v[t][1]||0;if(f||pc)L.rules[q.c+"|"+t]={fix:f,pct:pc};else delete L.rules[q.c+"|"+t]});
+  save();bkOpen=false;bkSel=-1;msg("اتطبقت رسوم "+PRE[i].n+"، تقدر تعدلها");ykLTab("today")};
 window.ykLRuleSave=function(c){OPS.forEach(t=>{const f=parseFloat(String((document.getElementById("rf_"+c+"_"+t)||{}).value||"").replace(",","."))||0,p=parseFloat(String((document.getElementById("rp_"+c+"_"+t)||{}).value||"").replace(",","."))||0;if(f||p)L.rules[c+"|"+t]={fix:f,pct:p};else delete L.rules[c+"|"+t]});save();msg("اتحفظت القواعد");rr()};
 window.ykLRuleAdd=function(c,t,u){const r=rule(c,t)||{fix:0,pct:0};L.rules[c+"|"+t]={fix:R2((r.fix||0)+u),pct:r.pct||0};save();msg("اتضافت القاعدة");rr()};
 window.ykLCur=function(){const v=((document.getElementById("lNC")||{}).value||"").trim().toUpperCase().replace(/[^A-Z]/g,"");if(v.length<2)return msg("اكتب كود العملة");if(currencies().indexOf(v)<0)L.cur=(L.cur||[]).concat([v]);save();rr()};
