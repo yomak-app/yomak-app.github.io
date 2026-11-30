@@ -29,8 +29,8 @@
     o.querySelectorAll(".stt").forEach(z=>z.addEventListener("click",()=>stStep(+z.dataset.d)));
     o.querySelector(".stpp").onclick=()=>setPause(!paused);
     o.querySelector(".stmb").onclick=ev=>{ev.stopPropagation();const m=o.querySelector(".stmn");if(m){m.remove();return}setPause(!0);
-      const d=document.createElement("div");d.className="stmn";d.innerHTML=mine?'<button data-a="hl">إضافة للمميّزة</button><button data-a="del">حذف الستوري</button>':'<button data-a="dm">مراسلة '+esc((p.name||"").split(" ")[0])+'</button>';
-      d.onclick=e=>{const a=e.target.dataset.a;if(a==="hl"){close();hlAdd(s)}else if(a==="del"){close();stDel(s.id)}else if(a==="dm"){close();startDm(stUid)}};o.querySelector(".stc2").appendChild(d)};
+      const d=document.createElement("div");d.className="stmn";d.innerHTML=mine?'<button data-a="sh">مشاركة كمنشور</button><button data-a="hl">إضافة للمميّزة</button><button data-a="del">حذف الستوري</button>':'<button data-a="dm">مراسلة '+esc((p.name||"").split(" ")[0])+'</button>';
+      d.onclick=e=>{const a=e.target.dataset.a;if(a==="sh"){close();svcModal();setTimeout(()=>{try{const b=document.getElementById("sBody");if(b){b.value=s.body||"";b.dispatchEvent(new Event("input",{bubbles:!0}))}if(s.media_url&&imgOk(s.media_url)){fd.imgs=[s.media_url];const p=document.getElementById("sPrev");if(p)p.innerHTML=imgsHtml()}}catch(e){}},200)}else if(a==="hl"){close();hlAdd(s)}else if(a==="del"){close();stDel(s.id)}else if(a==="dm"){close();startDm(stUid)}};o.querySelector(".stc2").appendChild(d)};
     const inp=o.querySelector("#stRep");
     if(inp){inp.addEventListener("focus",()=>setPause(!0));inp.addEventListener("blur",()=>setTimeout(()=>{if(!inp.value)setPause(!1)},200));
       const send=()=>{const v=inp.value.trim();if(!v)return;close();Promise.resolve(startDm(s.user_id)).catch(()=>{});let n=0;const iv=setInterval(()=>{const d=document.getElementById("dBody");if(d){d.value=v;d.focus();clearInterval(iv)}else if(++n>20)clearInterval(iv)},150)};
