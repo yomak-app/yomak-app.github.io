@@ -58,11 +58,11 @@
       var p=new URLSearchParams(h.replace(/^#/,"")),tok=p.get("access_token");
       if(tok){
         var s=document.createElement("div");s.id="recbox";s.className="gate";s.setAttribute("role","dialog");s.style.zIndex=9;
-        s.innerHTML='<div class="gbox"><div class="onbrand">يومك <small>YOMAK</small></div><h1>كلمة سر جديدة</h1><p class="muted">اكتب كلمة السر الجديدة (٦ أحرف على الأقل).</p>'+inp("rPass","كلمة السر الجديدة","",{type:"password",max:72})+'<button class="primary" style="margin-top:10px" id="rGo">حفظ</button></div>';
+        s.innerHTML='<div class="gbox"><div class="onbrand">يومك <small>YOMAK</small></div><h1>كلمة سر جديدة</h1><p class="muted">اكتب كلمة السر الجديدة (٨ أحرف على الأقل).</p>'+inp("rPass","كلمة السر الجديدة","",{type:"password",max:72})+'<button class="primary" style="margin-top:10px" id="rGo">حفظ</button></div>';
         document.body.appendChild(s);
         E("rGo").onclick=async function(){
           var v=E("rPass").value;
-          if(v.length<6)return msg("كلمة السر قصيرة");
+          if(v.length<8)return msg("كلمة السر قصيرة (٨ أحرف على الأقل)");
           try{await sbRaw("/auth/v1/user",{method:"PUT",token:tok,body:{password:v}});s.remove();msg("اتغيرت كلمة السر")}
           catch(e){msg((e&&e.message)||"فشل التغيير، اطلب لينك جديد")}
         };
