@@ -34,7 +34,7 @@ window.y98pick=async function(f){
   const draw=async()=>{
     const lst=["close","except","only"].includes(cur);let fl="";
     if(lst){const ids=await friends();fl='<div class="fl">'+(ids.length?ids.map(i=>{const p=(window.cl&&cl.pp&&cl.pp[i])||{};return'<label class="fr"><input type="checkbox" data-i="'+i+'"'+(sel.has(i)?" checked":"")+"> "+E(p.name||"مستخدم")+"</label>"}).join(""):'<p class="muted" style="padding:8px">مفيش أصدقاء لسه</p>')+"</div>"}
-    o.innerHTML='<div class="bx"><h3>تحديد الجمهور</h3><div class="ls">'+AUD.map(a=>'<div class="op" data-a="'+a[0]+'"><i>'+a[3]+"</i><div><b>"+a[1]+"</b>"+(a[2]?"<small>"+a[2]+"</small>":"")+'</div><input type="radio" name="y98a"'+(cur===a[0]?" checked":"")+"></div>").join("")+fl+'</div><div class="ft"><button class="primary" id="y98ok">تم</button></div></div>';
+    o.innerHTML='<div class="bx"><h3>تحديد الجمهور</h3><div class="ls">'+(f==="birthdate"?'<p class="muted" style="padding:6px">قد يظهر تاريخ ميلادك في الموجز وعلى ملفك الشخصي وفي نتائج البحث.</p>':"")+AUD.filter(a=>f!=="birthdate"||["public","fof","friends","close","me"].includes(a[0])).map(a=>'<div class="op" data-a="'+a[0]+'"><i>'+a[3]+"</i><div><b>"+a[1]+"</b>"+(a[2]?"<small>"+a[2]+"</small>":"")+'</div><input type="radio" name="y98a"'+(cur===a[0]?" checked":"")+"></div>").join("")+fl+'</div><div class="ft"><button class="primary" id="y98ok">تم</button></div></div>';
     o.querySelectorAll(".op").forEach(x=>x.onclick=()=>{cur=x.dataset.a;draw()});
     o.querySelectorAll(".fl input").forEach(x=>x.onchange=()=>{x.checked?sel.add(x.dataset.i):sel.delete(x.dataset.i)});
     o.querySelector("#y98ok").onclick=()=>{A.aud[f]=cur;A.ids[f]=["close","except","only"].includes(cur)?[...sel]:[];o.remove();redrawChips()}};
