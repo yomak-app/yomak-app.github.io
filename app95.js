@@ -29,7 +29,34 @@ function sum(){const u=U(),F=u.F,E=u.E,now=u.today(),mo=now.slice(0,7),all=L().e
     row("رصيد المكتب + ليا بره − عليا","<span dir='ltr'>"+F(b)+" + "+F(d.recv)+" − "+F(d.pay)+"</span>")+row("صافي المركز المالي",F(pos)+' '+E(c),col(pos),1)+
     periodBlock(c,"النهارده",td)+periodBlock(c,"الشهر ("+E(mo)+")",mn)+
     '<div class="muted" style="font-size:12px;margin-top:8px">الرصيد بالفعل بعد خصم رسوم البنك المسجلة على كل عملية، فمتتخصمش مرتين. صافي الربح = العمولات والدخل − رسوم البنك − المصروفات.</div></div>'});
-  return h}
+  return h+bankSection(mn,u.E(mo))}
+/* per-bank accounts and losses (bank deductions) */
+let BF="";
+const NB="غير محدد";
+const isOp=e=>e.t==="transfer"||e.t==="deposit"||e.t==="withdraw";
+function bankStats(c,list){const m={};list.filter(e=>e.c===c&&(isOp(e)||(e.t==="service"&&K.costOf(e)>0))).forEach(e=>{const k=e.bk||NB,r=m[k]||(m[k]={k:k,tn:0,ta:0,tf:0,man:0,dn:0,da:0,df:0,wn:0,wa:0,wf:0,of:0,tl:[]});const f=K.costOf(e);
+  if(e.t==="transfer"){r.tn++;r.ta+=e.a;r.tf+=f;if(e.p!=null&&e.p!=="")r.man++;r.tl.push(e)}else if(e.t==="deposit"){r.dn++;r.da+=e.a;r.df+=f}else if(e.t==="withdraw"){r.wn++;r.wa+=e.a;r.wf+=f}else r.of+=f});
+  return Object.values(m).sort((a,b)=>(a.k==="الراجحي"?-1:0)-(b.k==="الراجحي"?-1:0)||b.tn-a.tn)}
+const lossOf=r=>r.tf+r.wf+r.df+r.of;
+function bankSection(list,title){const u=U(),F=u.F,E=u.E;let h='<div class="card"><b>الحسابات البنكية · '+title+'</b>';
+  const banks=new Set();curs().forEach(c=>bankStats(c,list).forEach(r=>banks.add(r.k)));
+  if(!banks.size)return h+'<p class="muted">مفيش تحويلات أو إيداعات في الفترة دي.</p></div>';
+  if(BF&&!banks.has(BF))BF="";
+  h+='<div class="chips" style="margin:8px 0"><button class="chip'+(!BF?" on":"")+'" onclick="ykBankF(\'\')">كل البنوك</button>'+[...banks].map(b=>'<button class="chip'+(BF===b?" on":"")+'" onclick="ykBankF(\''+E(b)+'\')">'+E(b)+'</button>').join("")+'</div>';
+  curs().forEach(c=>{let rows=bankStats(c,list);if(BF)rows=rows.filter(r=>r.k===BF);if(!rows.length)return;
+    h+='<div style="border-top:1px solid #eef2f1;margin-top:8px;padding-top:6px"><b>'+E(c)+'</b></div>';
+    rows.forEach(r=>{h+='<div style="padding:8px 0;border-top:1px solid #f3f6f5"><b>'+E(r.k)+'</b>'+
+      '<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:4px"><div><small class="muted">عدد التحويلات</small><div class="big">'+r.tn+'</div></div><div><small class="muted">إجمالي المحوّل</small><div class="big">'+F(r.ta)+'</div></div><div><small class="muted">عمولة التحويل</small><div class="big" style="color:#8a5a00">'+F(r.tf)+'</div></div></div>'+
+      (r.man?'<div class="muted" style="font-size:12px">'+r.man+' تحويل بخصم فعلي مدخل يدويًا والباقي من قاعدة البنك.</div>':'')+
+      ((r.dn||r.wn)?'<div class="muted" style="font-size:12px">سحب: '+r.wn+' بمبلغ '+F(r.wa)+' (عمولة '+F(r.wf)+') · إيداع: '+r.dn+' بمبلغ '+F(r.da)+' (رسوم '+F(r.df)+')</div>':'')+
+      (BF?'<div style="margin-top:6px">'+r.tl.sort((a,b)=>a.d<b.d?-1:1).map(e=>'<div class="muted" style="font-size:12px;display:flex;justify-content:space-between"><span>'+E(e.d.slice(5))+(e.w?' · '+E(e.w):'')+' · '+F(e.a)+'</span><span>رسوم '+F(K.costOf(e))+'</span></div>').join("")+'</div>':'')+
+      row("إجمالي خصومات "+E(r.k),F(lossOf(r))+" "+E(c),"#b3261e")+'</div>'});
+    const t=rows.reduce((a,r)=>({n:a.n+r.tn,a:a.a+r.ta,tf:a.tf+r.tf,wf:a.wf+r.wf,o:a.o+r.df+r.of}),{n:0,a:0,tf:0,wf:0,o:0});
+    h+='<div style="background:#fbf1ef;border-radius:12px;padding:10px;margin-top:8px"><b>المفقودات'+(BF?" ("+E(BF)+")":" (كل البنوك)")+' · '+E(c)+'</b>'+row("تحويلات: "+t.n+" بمبلغ "+F(t.a)+" · عمولات",F(t.tf))+row("عمولات السحب",F(t.wf))+row("خصومات أخرى (إيداع وخدمات)",F(t.o))+row("إجمالي المفقودات",F(t.tf+t.wf+t.o)+" "+E(c),"#b3261e",1)+'</div>'});
+  const nb=list.filter(e=>isOp(e)&&!e.bk).length;if(nb)h+='<div style="font-size:12px;color:#8a5a00;margin-top:6px">'+nb+' عملية من غير بنك محدد (ظاهرة تحت "'+NB+'"). اختر البنك عند تسجيل العملية.</div>';
+  return h+'<div class="muted" style="font-size:12px;margin-top:6px">الرسوم هي الخصم الفعلي المسجل لكل عملية لو دخلته يدويًا، أو من قاعدة البنك لو سيبته فاضي.</div></div>'}
+window.ykBankF=function(b){BF=b;U().rr()};
+function month(){const u=U(),m=u.T.month,list=L().e.filter(e=>e.d.slice(0,7)===m);return bankSection(list,u.E(m))+u.tabMonth()}
 /* debts */
 const DF={k:"recv"};
 function debts(){const u=U(),F=u.F,E=u.E,cs_=curs();
@@ -70,7 +97,7 @@ function stmt(){const u=U(),F=u.F,E=u.E,cs_=curs();if(!SC||cs_.indexOf(SC)<0)SC=
   if(r.rows.length>150)h+='<p class="muted" style="font-size:12px">معروض آخر 150 حركة. الـ PDF فيه حركة الشهر كاملة.</p>';
   return h}
 window.ykStmtC=function(c){SC=c;U().rr()};
-window.ykOff95={sum:sum,debts:debts,stmt:stmt};
+window.ykOff95={sum:sum,debts:debts,stmt:stmt,month:month};
 /* combined PDF */
 window.ykOffPdf=function(){
   const u=U(),F=u.F,T=u.T,m=T.month||u.today().slice(0,7),first=m+"-01",last=m+"-31";
@@ -82,7 +109,7 @@ window.ykOffPdf=function(){
   const all=curs().filter(c=>L().e.some(e=>e.c===c)||L().debts.some(d=>d.c===c));
   if(!all.length)return msg("مفيش بيانات للتقرير");
   np();line("تقرير حسابات المكتب","bold 46px "+FT,null,60);line("الفترة: "+m+"   ·   اتعمل في "+u.today(),"24px "+FT,"#5b6f6b",56);
-  const fin=[];
+  const fin=[],bfin=[];
   all.forEach(c=>{const list=L().e.filter(e=>e.c===c&&e.d.slice(0,7)===m),s=K.sumDay(list),d=dsum(c),b=bal(c),pos=u.R2(b+d.recv-d.pay),st=stmtRows(c,first,last),ob=opsBreak(c,list);
     line("العملة: "+c,"bold 36px "+FT,"#0f7a63",56);
     line("رصيد المكتب الحالي: "+F(b)+"   ·   رصيد أول الشهر: "+F(st.start),"bold 28px "+FT,null,48);
@@ -92,6 +119,12 @@ window.ykOffPdf=function(){
     two("العمولات والدخل",F(s.inc));two("رسوم البنك على التحويل والإيداع","- "+F(s.cost));two("مصروفات المكتب","- "+F(s.exp));
     two(s.net<0?"صافي الخسارة":"صافي الربح",F(Math.abs(s.net))+" "+c,"bold 30px "+FT,s.net<0?"#b3261e":"#0f7a63",54);
     fin.push({c:c,s:s,d:d,b:b,pos:pos});
+    const bs=bankStats(c,list);
+    if(bs.length){line("الحسابات البنكية","bold 32px "+FT,null,52);
+      bs.forEach(r=>{line("البنك: "+r.k,"bold 28px "+FT,"#0f7a63",42);two("عدد التحويلات: "+r.tn+" · إجمالي المحوّل "+F(r.ta),"عمولة التحويل "+F(r.tf),"24px "+FT,null,36);
+        r.tl.sort((a,b)=>a.d<b.d?-1:1).forEach(e=>two("   "+e.d.slice(5)+(e.w?" · "+e.w:"")+" · "+F(e.a),"رسوم "+F(K.costOf(e)),"21px "+FT,"#5b6f6b",30));
+        if(r.wn||r.dn)two("   سحب "+r.wn+" بمبلغ "+F(r.wa)+" · إيداع "+r.dn+" بمبلغ "+F(r.da),"عمولة سحب "+F(r.wf)+" · رسوم إيداع "+F(r.df),"21px "+FT,"#5b6f6b",32);y+=8});y+=10}
+    bfin.push({c:c,bs:bs});
     line("كشف الحساب (برصيد بعد كل حركة)","bold 30px "+FT,null,50);
     two("رصيد أول الشهر",F(st.start),"24px "+FT,"#5b6f6b",38);
     st.rows.forEach(x=>{const t=x.e.d.slice(5)+"  "+desc(x.e);two(t.length>62?t.slice(0,60)+"…":t,sgn(x.ch,F)+"   |   "+F(x.b),"22px "+FT,x.ch<0?"#b3261e":null,34)});
@@ -108,6 +141,10 @@ window.ykOffPdf=function(){
     two("ليا بره (مدينون)","+ "+F(f.d.recv),"26px "+FT,"#0f7a63",42);
     two("عليا (مديونية)","- "+F(f.d.pay),"26px "+FT,"#b3261e",42);
     two("صافي المركز المالي",F(f.pos)+" "+f.c,"bold 34px "+FT,f.pos<0?"#b3261e":"#123c3a",70)});
+  bfin.filter(x=>x.bs.length).forEach(x=>{const c=x.c;np();line("المفقودات (خصومات البنوك) · "+m+" · "+c,"bold 40px "+FT,"#b3261e",64);
+    x.bs.forEach(r=>{line("البنك: "+r.k,"bold 30px "+FT,"#0f7a63",48);two("عدد التحويلات "+r.tn+" · بمبلغ "+F(r.ta),"عمولات التحويل "+F(r.tf),"24px "+FT,null,38);two("عمولات السحب ("+r.wn+" عملية)",F(r.wf),"24px "+FT,null,38);two("خصومات أخرى (إيداع وخدمات)",F(r.df+r.of),"24px "+FT,null,38);two("إجمالي "+r.k,F(lossOf(r))+" "+c,"bold 26px "+FT,"#b3261e",52);hr()});
+    const t=x.bs.reduce((a,r)=>({n:a.n+r.tn,a:a.a+r.ta,tf:a.tf+r.tf,wf:a.wf+r.wf,o:a.o+r.df+r.of}),{n:0,a:0,tf:0,wf:0,o:0});
+    y+=10;line("الإجمالي لكل البنوك","bold 32px "+FT,null,50);two("التحويلات: "+t.n+" بمبلغ "+F(t.a),"العمولات "+F(t.tf),"26px "+FT,null,42);two("عمولات السحب",F(t.wf),"26px "+FT,null,42);two("خصومات أخرى",F(t.o),"26px "+FT,null,42);two("إجمالي المفقودات",F(t.tf+t.wf+t.o)+" "+c,"bold 34px "+FT,"#b3261e",60)});
   const jp=pages.map(c=>{const s=atob(c.toDataURL("image/jpeg",.85).split(",")[1]),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return a});
   const enc=new TextEncoder(),parts=[],off=[];let len=0;const put=x=>{const v=typeof x==="string"?enc.encode(x):x;parts.push(v);len+=v.length};
   const n=jp.length;put("%PDF-1.4\n");const obj=(i,f)=>{off[i]=len;put(i+" 0 obj\n");f();put("\nendobj\n")};

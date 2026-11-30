@@ -6,6 +6,7 @@ const TY={transfer:"تحويل",deposit:"إيداع",withdraw:"سحب",service:"
 const OPS=["transfer","deposit","withdraw","service"];
 const CN={SAR:"ريال سعودي",EGP:"جنيه مصري",USD:"دولار",AED:"درهم",KWD:"دينار كويتي",QAR:"ريال قطري"};
 Object.defineProperty(TY,"settle",{value:"سداد دين",enumerable:false});
+const BANKS=["الراجحي","الأهلي SNB","الرياض","الإنماء","البلاد","ساب","الفرنسي","العربي","STC Bank","البنك الأهلي المصري","بنك مصر","CIB","بنك القاهرة","QNB","بنك الإسكندرية","إنستاباي","فودافون كاش","بنك آخر"];
 const E=x=>esc(x==null?"":String(x));
 const R2=x=>Math.round((Number(x)||0)*100)/100;
 const F=x=>R2(x).toLocaleString("en",{maximumFractionDigits:2});
@@ -31,7 +32,7 @@ function explain(c,row){const g=row.per;const out=[];if(Math.abs(g)<0.01)return 
   const cnt={};row.ents.forEach(e=>{if(["transfer","deposit","withdraw"].indexOf(e.t)>=0&&e.p==null)cnt[e.t]=(cnt[e.t]||0)+1});
   if(g>0){Object.keys(cnt).forEach(t=>{const u=g/cnt[t];if(u>=0.25&&u<=50&&Math.abs(u*4-Math.round(u*4))<0.02)out.push({t,u:R2(u),n:cnt[t]})})}
   return out.sort((a,b)=>(b.n-a.n)).slice(0,3)}
-window.ykLedgerCalc={ui:()=>({T,save,rr:()=>rr(),E,F,R2,TY,nid,today,closesOf,netOf,OPS,currencies}),sumDay,expected,gaps,explain,costOf,incomeOf,state:()=>L,reset:()=>{L=load()},set:x=>{L=x}};
+window.ykLedgerCalc={ui:()=>({BANKS,tabMonth,T,save,rr:()=>rr(),E,F,R2,TY,nid,today,closesOf,netOf,OPS,currencies}),sumDay,expected,gaps,explain,costOf,incomeOf,state:()=>L,reset:()=>{L=load()},set:x=>{L=x}};
 /* sync (private table, merge by id, newest edit wins) */
 let timer=0,busy=0;
 function schedule(){clearTimeout(timer);timer=setTimeout(sync,3000)}
@@ -69,7 +70,7 @@ window.ykLTab=function(t){T.tab=t;rr()};
 const curOpts=(sel)=>currencies().map(c=>'<option value="'+E(c)+'"'+(c===sel?" selected":"")+'>'+E(c)+(CN[c]?" - "+CN[c]:"")+'</option>').join("");
 function entryRow(e){const c=costOf(e);const net=netOf(e);
   let line=e.t==="service"?"دخل "+F(e.a):e.t==="expense"?"مصروف "+F(e.a):e.t==="adjust"?"تسوية "+F(e.a):"المبلغ "+F(e.a)+" · عمولتك "+F(e.f||0)+" · خصم "+F(c);
-  return '<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+E(TY[e.t])+(e.w?' · '+E(e.w):'')+' · '+E(e.c)+'</b><button class="chip" aria-label="حذف" onclick="ykLDel(\''+e.id+'\')">🗑</button></div><div class="muted" style="font-size:13px">'+E(line)+'</div><div style="font-size:13px">'+(e.t==="adjust"?'':'الصافي: <b>'+F(net)+'</b>')+(e.n?' · '+E(e.n):'')+'</div></div>'}
+  return '<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+E(TY[e.t])+(e.bk?' · '+E(e.bk):'')+(e.w?' · '+E(e.w):'')+' · '+E(e.c)+'</b><button class="chip" aria-label="حذف" onclick="ykLDel(\''+e.id+'\')">🗑</button></div><div class="muted" style="font-size:13px">'+E(line)+'</div><div style="font-size:13px">'+(e.t==="adjust"?'':'الصافي: <b>'+F(net)+'</b>')+(e.n?' · '+E(e.n):'')+'</div></div>'}
 function sumCards(list,title){
   const by={};list.forEach(e=>{(by[e.c]=by[e.c]||[]).push(e)});
   const cs_=Object.keys(by);if(!cs_.length)return '<p class="muted">مفيش عمليات.</p>';
@@ -78,7 +79,7 @@ function form(){const f=T.form;const isOp=OPS.indexOf(f.t)>=0;
   return '<div class="card"><b>➕ عملية جديدة</b><div class="chips" style="margin:8px 0">'+Object.keys(TY).map(t=>'<button class="chip'+(f.t===t?" on":"")+'" onclick="ykLType(\''+t+'\')">'+TY[t]+'</button>').join("")+'</div>'+
   '<select class="input" id="lC" onchange="ykLPrev()">'+curOpts(f.c)+'</select>'+
   '<input class="input" id="lA" inputmode="decimal" placeholder="'+(f.t==="service"?"دخل الخدمة":f.t==="expense"?"قيمة المصروف":f.t==="adjust"?"المبلغ (سالب لو نقص)":"مبلغ العملية (مثلا 1000)")+'" oninput="ykLPrev()">'+
-  (f.t==="transfer"||f.t==="deposit"||f.t==="withdraw"?'<input class="input" id="lF" inputmode="decimal" placeholder="عمولتك اللي أخدتها من العميل (مثلا 10)" oninput="ykLPrev()"><input class="input" id="lP" inputmode="decimal" placeholder="الخصم عليك (اتركه فاضي = تلقائي من القواعد)" oninput="ykLPrev()"><input class="input" id="lW" maxlength="60" placeholder="لمين / من مين (اختياري)">':'')+
+  (OPS.indexOf(f.t)>=0&&f.t!=="service"?'<select class="input" id="lB"><option value="">الحساب البنكي المستخدم (اختر البنك)</option>'+BANKS.map(b=>'<option'+(b===(localStorage.getItem("yk_lastbank")||"")?" selected":"")+'>'+E(b)+'</option>').join("")+'</select>':'')+(f.t==="transfer"||f.t==="deposit"||f.t==="withdraw"?'<input class="input" id="lF" inputmode="decimal" placeholder="عمولتك اللي أخدتها من العميل (مثلا 10)" oninput="ykLPrev()"><input class="input" id="lP" inputmode="decimal" placeholder="الخصم الفعلي اللي البنك خصمه (فاضي = تلقائي من القواعد)" oninput="ykLPrev()"><input class="input" id="lW" maxlength="60" placeholder="لمين / من مين (اختياري)">':'')+
   (f.t==="service"?'<input class="input" id="lP" inputmode="decimal" placeholder="تكلفة الخدمة عليك (اختياري)" oninput="ykLPrev()">':'')+
   '<input class="input" id="lN" maxlength="80" placeholder="ملاحظة (اختياري)"><div id="lPrev" class="muted" style="margin:4px 0"></div><button class="primary" style="width:100%" onclick="ykLSave()">حفظ</button></div>'}
 function tabToday(){const day=T.day;const list=L.e.filter(e=>e.d===day).sort((a,b)=>(b.u||0)-(a.u||0));
@@ -86,11 +87,11 @@ function tabToday(){const day=T.day;const list=L.e.filter(e=>e.d===day).sort((a,
 window.ykLDay=function(v){if(v){T.day=v;rr()}};
 window.ykLType=function(t){T.form={t:t,c:(document.getElementById("lC")||{}).value||T.form.c};rr()};
 function readForm(){const g=id=>{const x=document.getElementById(id);return x?x.value.trim():""};const num=s=>{const n=parseFloat(String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(",","."));return isFinite(n)?n:null};
-  const a=num(g("lA"));const f=num(g("lF"));const p=g("lP")===""?null:num(g("lP"));return{id:nid(),d:T.day,c:g("lC")||T.form.c,t:T.form.t,a:a,f:f||0,p:p,n:g("lN"),w:g("lW"),u:Date.now()}}
+  const a=num(g("lA"));const f=num(g("lF"));const p=g("lP")===""?null:num(g("lP"));return{id:nid(),d:T.day,c:g("lC")||T.form.c,t:T.form.t,a:a,f:f||0,p:p,n:g("lN"),w:g("lW"),bk:g("lB"),u:Date.now()}}
 window.ykLPrev=function(){const e=readForm();const el_=document.getElementById("lPrev");if(!el_)return;if(e.a==null){el_.textContent="";return}
   const c=costOf(e),inc=incomeOf(e);el_.textContent=OPS.indexOf(e.t)>=0?"الخصم المتوقع "+F(c)+" · صافي ربح العملية "+F(inc-c)+" "+e.c:e.t==="expense"?"هيتخصم من الربح "+F(e.a):""};
 window.ykLSave=function(){const e=readForm();if(e.a==null||(e.t!=="adjust"&&e.a<=0))return msg("اكتب المبلغ");if(e.t==="adjust"&&e.a===0)return msg("اكتب المبلغ");
-  L.e.push(e);save();msg("اتسجلت");rr()};
+  if(e.bk)try{localStorage.setItem("yk_lastbank",e.bk)}catch(x){}L.e.push(e);save();msg("اتسجلت");rr()};
 window.ykLDel=function(id){if(!confirm("حذف العملية؟"))return;L.e=L.e.filter(x=>x.id!==id);L.del=(L.del||[]).concat([id]);save();rr()};
 function tabMonth(){const m=T.month;const list=L.e.filter(e=>e.d.slice(0,7)===m);
   const days=[...new Set(list.map(e=>e.d))].sort().reverse();
