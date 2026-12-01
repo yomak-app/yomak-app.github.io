@@ -33,7 +33,9 @@ function clearOv(){if(ov)ov.remove();ov=null}
 function on(){clearOv();ov=el("div");ov.id="ezOv";document.body.appendChild(ov);step="cats";drawCats();speak("الوضع السهل شغال. اختار اللي تحتاجه من الأزرار الكبيرة")}
 function off(){try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}clearOv();try{localStorage.removeItem(K)}catch(e){}var b=document.getElementById("ezBtn");if(b)b.style.display=""}
 function drawCats(){if(!ov)return;ov.innerHTML="";ov.appendChild(head("اختار اللي تحتاجه","اختار نوع الخدمة اللي تحتاجها بالضغط على زر من الأزرار الكبيرة"));var g=el("div","ezGrid");(window.SVC_CATS||Object.keys(ICONS)).forEach(function(c){var t=el("button","ezTile");t.appendChild(el("span","i",ICONS[c]||"⭐"));t.appendChild(el("span","t",c));t.onclick=function(){pickCat(c)};g.appendChild(t)});ov.appendChild(g)}
-async function pickCat(c){cat=c;step="provs";speak(c+". لحظة وبنجيبلك المتاح");ov.innerHTML="";ov.appendChild(head(c,"استنى شوية بنجهز القائمة"));ov.appendChild(el("div","ezMsg","⏳"));
+async function pickCat(c){cat=c;step="provs";speak(c+". لحظة وبنجيبلك المتاح");ov.innerHTML="";ov.appendChild(head(c,"استنى شوية بنجهز القائمة"));
+ if(!cs()){ov.appendChild(el("div","ezMsg","لازم تسجل دخولك الأول"));var lb=el("button","ezBig ezGo","🔑 سجل دخول");lb.onclick=function(){off();authModal("login")};ov.appendChild(lb);var bk0=el("button","ezBig ezBack","↩️ رجوع");bk0.onclick=function(){step="cats";drawCats()};ov.appendChild(bk0);speak("لازم تسجل دخولك الأول");return}
+ ov.appendChild(el("div","ezMsg","⏳"));
  try{list=await sb("/rest/v1/service_providers?select=id,name,category,city,phone,whatsapp,verified&category=eq."+encodeURIComponent(c)+"&active=is.true&order=verified.desc&limit=30")}catch(e){list=[]}
  drawProvs()}
 function drawProvs(){if(!ov)return;ov.innerHTML="";ov.appendChild(head(cat,"اختار مقدم الخدمة بالضغط على اسمه"));
