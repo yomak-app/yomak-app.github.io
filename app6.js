@@ -22,7 +22,7 @@ function cleanup(notify){
     if(call.on&&call.t0)logCall("📞 مكالمة صوتية · مدتها "+mmss(Math.max(0,Math.round((Date.now()-call.t0)/1000))));
     else logCall(call.res==="declined"?"📵 مكالمة مرفوضة":"📵 مكالمة فائتة")}
   if(call&&notify){try{send("hangup")}catch(e){}}
-  if(call){clearTimeout(call.t);clearTimeout(call.dc);clearInterval(call.wd);clearInterval(call.tick);try{call.pc&&call.pc.close()}catch(e){}try{call.stream&&call.stream.getTracks().forEach(t=>t.stop())}catch(e){}try{call.cam&&call.cam.getTracks().forEach(t=>t.stop())}catch(e){}}
+  if(call){clearTimeout(call.t);clearTimeout(call.dc);clearInterval(call.wd);clearInterval(call.tick);try{call.pc&&call.pc.close()}catch(e){}try{call.room&&window.YKLK&&YKLK.leave(call.room)}catch(e){}clearTimeout(call.gt);try{call.stream&&call.stream.getTracks().forEach(t=>t.stop())}catch(e){}try{call.cam&&call.cam.getTracks().forEach(t=>t.stop())}catch(e){}}
   vidClean();call=null;uiClose();
 }
 /* ---- video (added mid-call; either side can switch the camera on, renegotiated through the same signalling) ---- */
@@ -43,6 +43,14 @@ async function camStart(face){
   return st;
 }
 window.callCam=async function(){
+  if(call&&call.room&&window.YKLK){
+    try{
+      if(call.lkCam){await YKLK.cam(call.room,false);call.lkCam=0;const l=document.getElementById("callVidL");if(l){l.srcObject=null;l.remove()}if(!document.getElementById("callVidR"))document.documentElement.classList.remove("callvid");return}
+      call.face=call.face||"user";const t=await YKLK.cam(call.room,true,call.face);call.lkCam=1;
+      const l=vidEl("callVidL","position:fixed;top:max(70px,env(safe-area-inset-top));right:10px;width:96px;height:128px;object-fit:cover;border-radius:12px;border:2px solid #fff;background:#222;z-index:99998;transform:scaleX(-1)");
+      if(t){l.srcObject=new MediaStream([t]);l.play&&l.play().catch(()=>{})}document.documentElement.classList.add("callvid");
+    }catch(e){try{msg("مقدرتش أفتح الكاميرا (اسمح بالكاميرا)")}catch(x){}}
+    return}
   if(!call||!call.pc)return;
   if(call.cam){const tr=call.cam.getVideoTracks()[0];
     try{call.vs&&call.pc.removeTrack(call.vs)}catch(e){}call.vs=null;call.cam.getTracks().forEach(t=>t.stop());call.cam=null;
@@ -55,6 +63,9 @@ window.callCam=async function(){
     await renegotiate()}catch(e){try{msg("مقدرتش أفتح الكاميرا (اسمح بالكاميرا)")}catch(x){}}
 };
 window.callFlip=async function(){
+  if(call&&call.room&&call.lkCam&&window.YKLK){
+    try{call.face=call.face==="user"?"environment":"user";const t=await YKLK.flip(call.room,call.face);const l=document.getElementById("callVidL");if(l&&t){l.srcObject=new MediaStream([t]);l.style.transform=call.face==="user"?"scaleX(-1)":"none"}}catch(e){try{msg("تعذّر قلب الكاميرا")}catch(x){}}
+    return}
   if(!call||!call.cam||!call.vs)return;
   try{call.face=call.face==="user"?"environment":"user";
     call.cam.getTracks().forEach(t=>t.stop());
@@ -153,7 +164,7 @@ function connected(){
   const draw=()=>{const s=Math.floor((Date.now()-call.t0)/1000);ui(`<div style="font-size:42px">🎙️</div><h2>${esc(nameOf(call.peer))}</h2><div id="callBadge" style="min-height:20px;font-size:13px;color:#ffd9a0"></div><div id="callT" style="font-size:22px">${String(Math.floor(s/60)).padStart(2,"0")}:${String(s%60).padStart(2,"0")}</div><div style="display:flex;gap:12px">${btn(call.muted?"🔇 تشغيل":"🎙️ كتم","callMute()","#3b6b62")}${btn("🔊 "+(call.spkLabel||"الصوت"),"callSpk()","#3b6b62")}${btn("⛔ إنهاء","callEnd()","#b0352d")}</div><small style="opacity:.8">لو سامع صدى: استخدم سماعة أو قلل صوت السماعة</small>`)};
   draw();call.tick=setInterval(()=>{if(call)draw()},1000);
 }
-window.callMute=()=>{if(!call||!call.stream)return;call.muted=!call.muted;call.stream.getAudioTracks().forEach(t=>t.enabled=!call.muted)};
+window.callMute=()=>{if(call&&call.room&&window.YKLK){call.muted=!call.muted;YKLK.mute(call.room,call.muted);return}if(!call||!call.stream)return;call.muted=!call.muted;call.stream.getAudioTracks().forEach(t=>t.enabled=!call.muted)};
 window.callEnd=()=>cleanup(true);window.callSpk=async function(){
   const a=document.getElementById("callAudio");
   if(!a||typeof a.setSinkId!=="function"||!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices)return msg("متصفحك مش بيسمح باختيار السماعة. غيّرها من زراير الصوت في الموبايل أو من البلوتوث.");
@@ -166,6 +177,23 @@ window.callEnd=()=>cleanup(true);window.callSpk=async function(){
     if(call)call.spkLabel=lb.slice(0,14);msg("الصوت: "+lb);
   }catch(e){msg("ماقدرتش أغير السماعة")}
 };
+async function lkConnect(){
+  if(!call||!call.lk||call.room||call.joining)return;call.joining=1;const my=call.id;
+  try{
+    const room=await YKLK.join(call.lkp,{
+      audio:a=>{a.play&&a.play().catch(()=>{})},
+      vid:mst=>{showRemoteVid(new MediaStream([mst]),mst)},
+      vidOff:()=>{const v=document.getElementById("callVidR");if(v){v.remove()}if(!document.getElementById("callVidL"))document.documentElement.classList.remove("callvid")},
+      gone:()=>{if(!call||call.id!==my||!call.on)return;setBadge("⚠️ الطرف الآخر اتقطع… بنستناه");clearTimeout(call.gt);call.gt=setTimeout(()=>{if(call&&call.id===my&&call.on){msg("انتهت المكالمة");cleanup(true)}},15000)},
+      back:()=>{if(!call||call.id!==my)return;clearTimeout(call.gt);setBadge("")},
+      lost:b=>{if(call&&call.id===my)setBadge(b?"⚠️ الاتصال ضعيف… بنحاول نرجّعه":"")},
+      blocked:()=>{setBadge("🔈 اضغط على الشاشة لتشغيل الصوت")},
+      ended:()=>{if(call&&call.id===my&&call.on){msg("انقطعت المكالمة");cleanup(true)}}
+    });
+    if(!call||call.id!==my){YKLK.leave(room);return}
+    call.room=room;clearTimeout(call.t);connected();
+  }catch(e){call&&call.id===my&&(call.joining=0);const m=e&&e.name==="NotAllowedError"?"اسمح للميكروفون من إعدادات المتصفح":"تعذر توصيل المكالمة";if(call&&call.id===my){cleanup(true);msg(m)}}
+}
 window.callStart=async function(peerUid){
   if(!cs())return authModal("login");
   if(typeof banStop==="function"&&banStop())return;
@@ -174,6 +202,19 @@ window.callStart=async function(peerUid){
   call={id:uuid(),peer:peerUid,dir:"out",born:Date.now()};
   ui(`<div style="font-size:42px">📞</div><h2>${esc(nameOf(peerUid))}</h2><p>جاري الاتصال…</p>${btn("⛔ إلغاء","callEnd()","#b0352d")}`);tone("out");
   try{
+    if(window.YKLK&&YKLK.enabled()){
+      try{call.lkp=await YKLK.prep(peerUid);call.lk=1}catch(e){call.lk=0;dbg("lk prep fail "+(e&&e.message))}
+      if(!call)return;
+    }
+    if(call.lk){
+      const myL=call.id;
+      const ms=await navigator.mediaDevices.getUserMedia({audio:true,video:false});ms.getTracks().forEach(t=>t.stop());
+      if(!call||call.id!==myL)return;
+      await send("offer",{lk:1});call.sent=1;dbg("lk offer sent");
+      let triesL=0;call.rt=setInterval(()=>{if(!call||call.id!==myL||call.ringing||call.on||++triesL>3){clearInterval(call&&call.rt);return}send("offer",{lk:1,retry:true}).catch(()=>{})},6000);
+      call.t=setTimeout(()=>{msg("لم يرد");cleanup(true)},45000);
+      startPoll();return;
+    }
     const pc=await mkPc(),off=await pc.createOffer({offerToReceiveAudio:true});
     await pc.setLocalDescription(off);
     await send("offer",{type:off.type,sdp:tune(off.sdp)});call.sent=1;dbg("offer sent");
@@ -197,6 +238,15 @@ window.callDecline=()=>{stopTone();if(!call)return;send("decline").catch(()=>{})
 window.callAccept=async()=>{
   if(!call||!call.offer)return;stopTone();clearTimeout(call.t);
   ui(`<div style="font-size:42px">📞</div><h2>${esc(nameOf(call.peer))}</h2><p>جاري التوصيل…</p>${btn("⛔ إنهاء","callEnd()","#b0352d")}`);
+  if(call.offer&&call.offer.lk){
+    try{
+      if(!window.YKLK)throw new Error("nolk");
+      call.lk=1;call.lkp=await YKLK.prep(call.peer);
+      await send("answer",{lk:1});
+      await lkConnect();
+      call.t=setTimeout(()=>{if(call&&!call.on){msg("تعذر الاتصال");cleanup(true)}},30000);
+    }catch(e){cleanup(true);msg("تعذر الرد")}
+    return}
   try{
     const pc=await mkPc();
     await pc.setRemoteDescription(call.offer);
@@ -215,6 +265,7 @@ async function onSignal(s){
     try{await call.pc.setRemoteDescription(s.payload);const an=await call.pc.createAnswer();await call.pc.setLocalDescription(an);await send("answer",{type:an.type,sdp:tune(an.sdp)})}catch(e){}return}
   if(s.kind==="offer"){return incoming(s)}
   if(!call||call.id!==s.call_id)return;
+  if(s.kind==="answer"&&call.lk&&!call.pc){lkConnect();return}
   if(s.kind==="answer"&&call.pc){await call.pc.setRemoteDescription(s.payload).catch(()=>{});for(const c of call.pendingIce)await call.pc.addIceCandidate(c).catch(()=>{});call.pendingIce=[]}
   else if(s.kind==="ice"){if(call.pc&&call.pc.remoteDescription)await call.pc.addIceCandidate(s.payload).catch(()=>{});else call.pendingIce&&call.pendingIce.push(s.payload)}
   else if(s.kind==="ringing"){call.ringing=1;const p=document.querySelector("#callUI p");if(p&&!call.on&&call.dir==="out")p.textContent="بيرن…"}
