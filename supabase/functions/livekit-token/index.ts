@@ -27,24 +27,39 @@ Deno.serve(async (req) => {
   const url = Deno.env.get("SUPABASE_URL")!, anon = Deno.env.get("SUPABASE_ANON_KEY") || req.headers.get("apikey") || "";
   const apiKey = Deno.env.get("LIVEKIT_API_KEY"), apiSecret = Deno.env.get("LIVEKIT_API_SECRET"), lkUrl = Deno.env.get("LIVEKIT_URL");
   if (!apiKey || !apiSecret || !lkUrl) return json({ error: "not configured" }, 500);
-  let gid = "";
-  try { gid = String((await req.json()).group_id || ""); } catch { /* ignore */ }
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(gid)) return json({ error: "bad group" }, 400);
+  let gid = "", peer = "";
+  try { const b = await req.json(); gid = String(b.group_id || ""); peer = String(b.peer || ""); } catch { /* ignore */ }
+  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  if (peer) { if (!UUID.test(peer)) return json({ error: "bad peer" }, 400); }
+  else if (!/^[A-Za-z0-9_-]{1,64}$/.test(gid)) return json({ error: "bad group" }, 400);
   const hdr = { apikey: anon, Authorization: auth };
   const u = await fetch(url + "/auth/v1/user", { headers: hdr });
   if (!u.ok) return json({ error: "not signed in" }, 401);
   const uid = (await u.json()).id as string;
-  // membership check with the caller's own token (read only, respects RLS)
-  const m = await fetch(`${url}/rest/v1/group_members?select=user_id&group_id=eq.${encodeURIComponent(gid)}&user_id=eq.${uid}&limit=1`, { headers: hdr });
-  const rows = m.ok ? await m.json() : [];
-  if (!Array.isArray(rows) || rows.length === 0) return json({ error: "not a member" }, 403);
+  let room = "";
+  if (peer) {
+    // 1:1 call: caller and peer must share a private chat and not be blocked (checked with the caller's own token, respects RLS)
+    const [a, b] = uid < peer ? [uid, peer] : [peer, uid];
+    const c = await fetch(`${url}/rest/v1/dm_chats?select=id&user_a=eq.${a}&user_b=eq.${b}&limit=1`, { headers: hdr });
+    const crow = c.ok ? await c.json() : [];
+    if (!Array.isArray(crow) || crow.length === 0) return json({ error: "no chat" }, 403);
+    const bl = await fetch(`${url}/rest/v1/rpc/block_pair`, { method: "POST", headers: { ...hdr, "Content-Type": "application/json" }, body: JSON.stringify({ a: uid, b: peer }) });
+    if (bl.ok && (await bl.json()) === true) return json({ error: "blocked" }, 403);
+    room = "dm-" + a + "_" + b;
+  } else {
+    // membership check with the caller's own token (read only, respects RLS)
+    const m = await fetch(`${url}/rest/v1/group_members?select=user_id&group_id=eq.${encodeURIComponent(gid)}&user_id=eq.${uid}&limit=1`, { headers: hdr });
+    const rows = m.ok ? await m.json() : [];
+    if (!Array.isArray(rows) || rows.length === 0) return json({ error: "not a member" }, 403);
+    room = "grp-" + gid;
+  }
   let name = "مستخدم";
   const p = await fetch(`${url}/rest/v1/profiles?select=name&id=eq.${uid}&limit=1`, { headers: hdr });
   if (p.ok) { const r = await p.json(); if (r[0]?.name) name = String(r[0].name).slice(0, 40); }
   const now = Math.floor(Date.now() / 1000);
   const token = await sign({
     iss: apiKey, sub: uid, name, nbf: now - 10, exp: now + 3600,
-    video: { room: "grp-" + gid, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false },
+    video: { room, roomJoin: true, canPublish: true, canSubscribe: true, canPublishData: false },
   }, apiSecret);
-  return json({ token, url: lkUrl, room: "grp-" + gid });
+  return json({ token, url: lkUrl, room });
 });
