@@ -2,8 +2,8 @@
 (function(){
 const ICE=[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"},{urls:"stun:stun.cloudflare.com:3478"}].concat(window.YOMAK_TURN||[]);
 const MIC={echoCancellation:{ideal:true},noiseSuppression:{ideal:true},autoGainControl:{ideal:true},channelCount:{ideal:1},googEchoCancellation:true,googNoiseSuppression:true,googAutoGainControl:true,googHighpassFilter:true};
-// opus tuned for voice over weak mobile links: mono, FEC on, DTX on, ~24 kbps
-function tune(sdp){return sdp.replace(/a=fmtp:(\d+) ([^\r\n]*useinbandfec[^\r\n]*)/g,(m,pt,p)=>"a=fmtp:"+pt+" "+p.replace(/;?(stereo|sprop-stereo|usedtx|maxaveragebitrate|cbr)=\d+/g,"")+";stereo=0;usedtx=1;maxaveragebitrate=24000;cbr=0")}
+// opus: mono, FEC on, DTX off, ~40 kbps (v141 quality)
+function tune(sdp){return sdp.replace(/a=fmtp:(\d+) ([^\r\n]*useinbandfec[^\r\n]*)/g,(m,pt,p)=>"a=fmtp:"+pt+" "+p.replace(/;?(stereo|sprop-stereo|usedtx|maxaveragebitrate|cbr)=\d+/g,"")+";stereo=0;usedtx=0;maxaveragebitrate=40000;cbr=0")}
 let rc=null,chan=null,rtClient=null,pollT=null,live=false,call=null,lastSeen=0,authSeen="";
 const uuid=()=>crypto.randomUUID();
 const C=()=>document.getElementById("callUI");
@@ -39,7 +39,7 @@ async function renegotiate(){
   try{const off=await call.pc.createOffer();await call.pc.setLocalDescription(off);await send("offer",{type:off.type,sdp:tune(off.sdp),reneg:true})}catch(e){dbg("reneg fail")}
 }
 async function camStart(face){
-  const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:face||"user",width:{ideal:640},height:{ideal:480},frameRate:{ideal:24}},audio:false});
+  const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:face||"user",width:{ideal:1280},height:{ideal:720},frameRate:{ideal:30}},audio:false});
   return st;
 }
 window.callCam=async function(){

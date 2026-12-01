@@ -1,4 +1,4 @@
-/* v123: stretch the free TURN quota. Only when a call is relayed (not direct P2P), cap bitrates: voice ~24 kbps, video ~300 kbps. Direct calls are untouched. */
+/* v123: stretch the free TURN quota. Only when a call is relayed (not direct P2P), cap bitrates: v141: voice 40 kbps, video 900 kbps (was 24k/300k). Direct calls are untouched. */
 (function(){
   const Orig=window.RTCPeerConnection;if(!Orig||Orig.__yk)return;
   function Wrapped(cfg,opt){
@@ -16,8 +16,8 @@
         capped=!0;
         for(const s of pc.getSenders()){
           if(!s.track)continue;const p=s.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];
-          if(s.track.kind==="audio")p.encodings[0].maxBitrate=24000;
-          else{p.encodings[0].maxBitrate=300000;p.encodings[0].maxFramerate=20}
+          if(s.track.kind==="audio")p.encodings[0].maxBitrate=40000;
+          else{p.encodings[0].maxBitrate=900000;p.encodings[0].maxFramerate=30}
           await s.setParameters(p).catch(()=>{});
         }
       }catch(e){}
