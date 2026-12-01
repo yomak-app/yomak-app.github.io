@@ -177,6 +177,15 @@ window.callEnd=()=>cleanup(true);window.callSpk=async function(){
     if(call)call.spkLabel=lb.slice(0,14);msg("الصوت: "+lb);
   }catch(e){msg("ماقدرتش أغير السماعة")}
 };
+const lkOff={};
+function lkFallback(why){
+  if(!call||call.fb)return;call.fb=1;const peer=call.peer;
+  lkOff[peer]=Date.now();call.logged=1;
+  try{send("hangup")}catch(e){}
+  cleanup(false);
+  try{msg("نسخة الطرف الآخر أقدم. بنوصّل بالطريقة العادية. اطلب منه يحدّث التطبيق (اسحب الصفحة أو افتحه من جديد) عشان تستفيدوا من الإصلاحات")}catch(e){}
+  setTimeout(()=>{window.callStart(peer)},900);
+}
 async function lkConnect(){
   if(!call||!call.lk||call.room||call.joining)return;call.joining=1;const my=call.id;
   try{
@@ -202,7 +211,7 @@ window.callStart=async function(peerUid){
   call={id:uuid(),peer:peerUid,dir:"out",born:Date.now()};
   ui(`<div style="font-size:42px">📞</div><h2>${esc(nameOf(peerUid))}</h2><p>جاري الاتصال…</p>${btn("⛔ إلغاء","callEnd()","#b0352d")}`);tone("out");
   try{
-    if(window.YKLK&&YKLK.enabled()){
+    if(window.YKLK&&YKLK.enabled()&&!(lkOff[peerUid]&&Date.now()-lkOff[peerUid]<600000)){
       try{call.lkp=await YKLK.prep(peerUid);call.lk=1}catch(e){call.lk=0;dbg("lk prep fail "+(e&&e.message))}
       if(!call)return;
     }
@@ -225,11 +234,11 @@ window.callStart=async function(peerUid){
 };
 async function incoming(s){
   dbg("incoming "+s.id);
-  if(call&&call.id===s.call_id){if(call.dir==="in"&&!call.pc)send("ringing").catch(()=>{});return}
+  if(call&&call.id===s.call_id){if(call.dir==="in"&&!call.pc)send("ringing",{lk:1}).catch(()=>{});return}
   if(call&&(!document.getElementById("callUI")||(!call.on&&!call.pc&&Date.now()-(call.born||0)>50000))){cleanup(false)}
   if(call){await sb("/rest/v1/call_signals",{method:"POST",body:{call_id:s.call_id,to_uid:s.from_uid,kind:"busy"}}).catch(()=>{});return}
   call={id:s.call_id,peer:s.from_uid,dir:"in",offer:s.payload,born:Date.now(),pendingIce:[]};try{navigator.vibrate&&navigator.vibrate([400,200,400])}catch(e){}
-  send("ringing").catch(()=>{});tone("in");ringHelp();
+  send("ringing",{lk:1}).catch(()=>{});tone("in");ringHelp();
   ui(`<div style="font-size:42px">📞</div><h2>${esc(nameOf(s.from_uid))}</h2><p>مكالمة واردة…</p><div style="display:flex;gap:12px">${btn("✅ رد","callAccept()","#1b7a63")}${btn("⛔ رفض","callDecline()","#b0352d")}</div>`);
   call.t=setTimeout(()=>cleanup(false),45000);
   startPoll();
@@ -265,11 +274,12 @@ async function onSignal(s){
     try{await call.pc.setRemoteDescription(s.payload);const an=await call.pc.createAnswer();await call.pc.setLocalDescription(an);await send("answer",{type:an.type,sdp:tune(an.sdp)})}catch(e){}return}
   if(s.kind==="offer"){return incoming(s)}
   if(!call||call.id!==s.call_id)return;
-  if(s.kind==="answer"&&call.lk&&!call.pc){lkConnect();return}
+  if(s.kind==="answer"&&call.lk&&!call.pc){call.answered=1;lkConnect();return}
   if(s.kind==="answer"&&call.pc){await call.pc.setRemoteDescription(s.payload).catch(()=>{});for(const c of call.pendingIce)await call.pc.addIceCandidate(c).catch(()=>{});call.pendingIce=[]}
   else if(s.kind==="ice"){if(call.pc&&call.pc.remoteDescription)await call.pc.addIceCandidate(s.payload).catch(()=>{});else call.pendingIce&&call.pendingIce.push(s.payload)}
+  else if(s.kind==="ringing"&&call.lk&&!call.room&&call.dir==="out"&&!(s.payload&&s.payload.lk)){lkFallback("old");return}
   else if(s.kind==="ringing"){call.ringing=1;const p=document.querySelector("#callUI p");if(p&&!call.on&&call.dir==="out")p.textContent="بيرن…"}
-  else if(s.kind==="hangup"){msg("انتهت المكالمة");cleanup(false)}
+  else if(s.kind==="hangup"){if(call.lk&&!call.room&&!call.on&&call.dir==="out"&&!call.fb&&Date.now()-(call.born||0)<20000&&!call.answered){lkFallback("hangup");return}msg("انتهت المكالمة");cleanup(false)}
   else if(s.kind==="decline"){call.res="declined";msg("تم رفض المكالمة");cleanup(false)}
   else if(s.kind==="busy"){call.res="busy";msg("الطرف الآخر في مكالمة");cleanup(false)}
 }
