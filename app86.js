@@ -18,8 +18,12 @@ function save(){L.ts=Date.now();try{localStorage.setItem(LS,JSON.stringify(L))}c
 const T={tab:"sum",day:today(),month:today().slice(0,7),form:{t:"transfer",c:"SAR"},mode:localStorage.getItem(MODE)||"personal"};
 /* calculations */
 function rule(c,t){return L.rules[c+"|"+t]||null}
-/* v156: official bank fee, computed at display time (saved rows are never rewritten). Al Rajhi schedule effective 20/2/2026, alrajhibank.com.sa/en/Personal/Accounts/Products-And-Services-Fees: domestic transfer <=2,500 SAR: 0.5; 2,500-20,000: 1; plus 15% VAT. Above 20,000 varies by branch/online/timing: not auto. */
-function bankFee(e){if(e.t!=="transfer"||e.c!=="SAR"||e.bk!=="الراجحي"||!(e.a>0))return 0;return e.a<=2500?0.575:e.a<=20000?1.15:0}
+/* v157: official bank transfer fees, computed at display time (saved rows never rewritten). Each Saudi bank below publishes, in its own official fee schedule, the same domestic transfer fee: <=2,500 SAR: 0.5 ; 2,500-20,000 SAR: 1 ; before 15% VAT. Above 20,000 depends on branch/online and timing: not auto. Sources (all read 3/12/2026): Al Rajhi alrajhibank.com.sa fees page (from 20/2/2026); SNB alahli.com banking-fees-and-charges-06-may-26.pdf; Riyad riyadbank.com retail-banking-service PDF; Alinma alinma.com fees update (from 20/2/2026); Albilad bankalbilad.com.sa tariff guide 2026; SAB schedule-of-bank-charges-as-of-22Feb26.pdf (electronic channel); BSF bsf.sa BankFees-Charges.pdf (online); ANB tariff leaflet (from 18/2/2026, instant local transfer); STC Bank stcbank.com.sa/product-and-service-fees; QNB KSA qnb.com tariff. InstaPay (Egypt): instapay.eg, 0.1% min 0.5 max 20 EGP (from 1/4/2025). */
+const SAR_BANKS=["الراجحي","الأهلي SNB","الرياض","الإنماء","البلاد","ساب","الفرنسي","العربي","STC Bank","QNB"];
+function bankFee(e){if(e.t!=="transfer"||!(e.a>0))return 0;
+  if(e.c==="SAR"&&SAR_BANKS.indexOf(e.bk)>=0)return e.a<=2500?0.575:e.a<=20000?1.15:0;
+  if(e.c==="EGP"&&e.bk==="إنستاباي")return R2(Math.min(20,Math.max(0.5,e.a*0.001)));
+  return 0}
 function costOf(e){if(e.p!=null&&e.p!=="")return R2(e.p);if(OPS.indexOf(e.t)<0)return 0;const r=rule(e.c,e.t);const rc=r?R2((r.fix||0)+(r.pct||0)*e.a/100):0;return rc>0?rc:bankFee(e)}
 function incomeOf(e){return e.t==="service"?e.a:(e.t==="transfer"||e.t==="deposit"||e.t==="withdraw")?(e.f||0):0}
 function expOf(e){return e.t==="expense"?e.a:0}
