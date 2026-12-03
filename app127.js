@@ -19,7 +19,7 @@ function applyTheme(){
   let st=document.getElementById("ykThemeCss");
   if(!st){st=document.createElement("style");st.id="ykThemeCss";document.head.appendChild(st)}
   const v=thGet();
-  st.textContent=v?(".bub.me{background:"+v+"!important}"):"";
+  {const css=v?(".bub.me{background:"+v+"!important}"):"";if(st.textContent!==css)st.textContent=css}
 }
 window.mcThemeOpen=function(){
   const k=thKey();if(!k)return;

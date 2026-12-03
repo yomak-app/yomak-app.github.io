@@ -28,7 +28,7 @@ function injectQE(){
     const stick=c.querySelector('button[aria-label="ملصقات"]');
     if(stick)stick.insertAdjacentElement("beforebegin",b);else c.appendChild(b);
   });
-  document.querySelectorAll('button[aria-label="إرسال سريع"]').forEach(function(b){b.textContent=qeGet()});
+  {const q=qeGet();document.querySelectorAll('button[aria-label="إرسال سريع"]').forEach(function(b){if(b.textContent!==q)b.textContent=q})}
 }
 window.injectQE=injectQE;
 new MutationObserver(injectQE).observe(document.documentElement,{childList:true,subtree:true});
