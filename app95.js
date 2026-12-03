@@ -25,7 +25,7 @@ function periodBlock(c,title,list){const u=U(),F=u.F,E=u.E,s=stat(c,list),ob=ops
   return h+'</div>'}
 function sum(){const u=U(),F=u.F,E=u.E,now=u.today(),mo=now.slice(0,7),all=L().e;
   const td=all.filter(e=>e.d===now),mn=all.filter(e=>e.d.slice(0,7)===mo);
-  let h='<button class="secondary" style="width:100%;margin-bottom:8px" onclick="ykOffPdf()">تقرير PDF شامل (للشهر ده)</button>';
+  let h='<button class="secondary" style="width:100%;margin-bottom:8px" onclick="ykOffPdf()">تقرير PDF شامل (للشهر ده)</button><button class="secondary" style="width:100%;margin-bottom:8px" onclick="ykOffCsv()">📊 تصدير الشهر لملف Excel (CSV)</button>';
   curs().forEach(c=>{const b=bal(c),d=dsum(c),pos=U().R2(b+d.recv-d.pay),o=L().open[c],cl=u.closesOf(c).slice(-1)[0];
     h+='<div class="card"><div style="display:flex;justify-content:space-between"><b>'+E(c)+'</b><span class="muted" style="font-size:12px">'+E(now)+'</span></div>'+
     '<small class="muted">رصيد المكتب الحالي (حسب تسجيلك)</small><div class="big" style="font-size:30px;color:'+col(b)+'">'+F(b)+' '+E(c)+'</div>'+
@@ -190,4 +190,11 @@ window.ykOffPdf=function(){
   const blob=new Blob(parts,{type:"application/pdf"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="yomak-office-"+m+".pdf";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);msg("تم حفظ التقرير");
   return{pages:n,bytes:len,blob:blob}};
 window.ykLPdf=window.ykOffPdf;
+/* v166: CSV export of the month for the accountant (read-only, display data computed like the report) */
+window.ykOffCsv=function(){const u=U(),m=u.T.month||u.today().slice(0,7),list=L().e.filter(e=>e.d.slice(0,7)===m).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.u||0)-(b.u||0));
+  if(!list.length)return msg("مفيش عمليات في الشهر ده");
+  const q=v=>{let t=String(v==null?"":v);if(/^[=+\-@\t\r]/.test(t)&&isNaN(Number(t)))t="'"+t;return '"'+t.replace(/"/g,'""')+'"'};
+  const rows=[["التاريخ","النوع","البنك","الاسم","العملة","المبلغ","العمولة/الدخل","رسوم البنك أو التكلفة","الصافي","ملاحظة"]];
+  list.forEach(e=>{const net=e.t==="settle"?e.a:u.netOf(e)+(e.t==="settle"?e.a:0);rows.push([e.d,u.TY[e.t]||e.t,e.bk||"",e.w||"",e.c,e.a,e.t==="service"?e.a:(e.t==="transfer"||e.t==="deposit"||e.t==="withdraw")?(e.f||0):0,K.costOf(e),u.R2(net),e.n||""])});
+  const csv="\ufeff"+rows.map(r=>r.map(q).join(",")).join("\r\n"),blob=new Blob([csv],{type:"text/csv;charset=utf-8"}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="yomak-office-"+m+".csv";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);msg("تم حفظ الملف");return{rows:rows.length-1,csv:csv}};
 })();
