@@ -26,7 +26,7 @@ function sum(){const u=U(),F=u.F,E=u.E,now=u.today(),mo=now.slice(0,7),all=L().e
     (o?'':'<div style="font-size:12px;color:#8a5a00;margin:4px 0">لسه ماحددتش رصيد البداية. الرصيد ده يبدأ من صفر. حدده من تبويب العجز.</div>')+
     (cl?'<div class="muted" style="font-size:12px">آخر جرد فعلي: '+F(cl.bal)+' في '+E(cl.d)+'</div>':'')+
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0"><div style="background:#eef7f3;border-radius:12px;padding:10px"><small class="muted">ليا بره (مدينون)</small><div class="big" style="color:#0f7a63">'+F(d.recv)+'</div></div><div style="background:#fbf1ef;border-radius:12px;padding:10px"><small class="muted">عليا (دائنون)</small><div class="big" style="color:#b3261e">'+F(d.pay)+'</div></div></div>'+
-    row("رصيد المكتب + ليا بره − عليا","<span dir='ltr'>"+F(b)+" + "+F(d.recv)+" − "+F(d.pay)+"</span>")+row("صافي المركز المالي",F(pos)+' '+E(c),col(pos),1)+
+    row("رصيد المكتب + ليا بره − عليا","<span dir='ltr'>"+F(b)+" + "+F(d.recv)+" − "+F(d.pay)+"</span>")+row("رسوم البنك المخصومة بالفعل من الرصيد (من البداية)",F(K.sumDay(L().e.filter(e=>e.c===c)).cost),"#8a5a00")+row("الرصيد النهائي بعد الديون والرسوم",F(pos)+' '+E(c),col(pos),1)+
     periodBlock(c,"النهارده",td)+periodBlock(c,"الشهر ("+E(mo)+")",mn)+
     '<div class="muted" style="font-size:12px;margin-top:8px">الرصيد بالفعل بعد خصم رسوم البنك المسجلة على كل عملية، فمتتخصمش مرتين. صافي الربح = العمولات والدخل − رسوم البنك − المصروفات.</div></div>'});
   return h+bankSection(mn,u.E(mo))}
@@ -140,7 +140,7 @@ window.ykOffPdf=function(){
     two("رصيد المكتب الحالي",F(f.b),"26px "+FT,null,42);
     two("ليا بره (مدينون)","+ "+F(f.d.recv),"26px "+FT,"#0f7a63",42);
     two("عليا (مديونية)","- "+F(f.d.pay),"26px "+FT,"#b3261e",42);
-    two("صافي المركز المالي",F(f.pos)+" "+f.c,"bold 34px "+FT,f.pos<0?"#b3261e":"#123c3a",70)});
+    two("رسوم البنك المخصومة من الرصيد (من البداية)","- "+F(K.sumDay(L().e.filter(e=>e.c===f.c)).cost),"24px "+FT,"#8a5a00",40);two("الرصيد النهائي بعد الديون والرسوم",F(f.pos)+" "+f.c,"bold 36px "+FT,f.pos<0?"#b3261e":"#123c3a",70)});
   bfin.filter(x=>x.bs.length).forEach(x=>{const c=x.c;np();line("المفقودات (خصومات البنوك) · "+m+" · "+c,"bold 40px "+FT,"#b3261e",64);
     x.bs.forEach(r=>{line("البنك: "+r.k,"bold 30px "+FT,"#0f7a63",48);two("عدد التحويلات "+r.tn+" · بمبلغ "+F(r.ta),"عمولات التحويل "+F(r.tf),"24px "+FT,null,38);two("عمولات السحب ("+r.wn+" عملية)",F(r.wf),"24px "+FT,null,38);two("خصومات أخرى (إيداع وخدمات)",F(r.df+r.of),"24px "+FT,null,38);two("إجمالي "+r.k,F(lossOf(r))+" "+c,"bold 26px "+FT,"#b3261e",52);hr()});
     const t=x.bs.reduce((a,r)=>({n:a.n+r.tn,a:a.a+r.ta,tf:a.tf+r.tf,wf:a.wf+r.wf,o:a.o+r.df+r.of}),{n:0,a:0,tf:0,wf:0,o:0});
