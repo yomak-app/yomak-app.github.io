@@ -17,7 +17,7 @@ PAGES.ownerpanel={title:()=>"👑 لوحة المالك",render:()=>'<div id="ow
 }
 window.ykOwnReload=()=>{try{PAGES.ownerpanel.after()}catch(e){}};
 function bars(a){a=a||[];const mx=Math.max(1,...a.map(x=>x.n));
-  return '<div class="dshb">'+a.map(x=>'<i style="height:'+Math.round(x.n/mx*100)+'%"><u>'+(x.n?N(x.n):"")+'</u></i>').join("")+'</div><div style="display:flex;justify-content:space-between;font-size:11px;color:#667"><span>'+esc((a[0]||{}).d||"")+'</span><span>'+esc((a[a.length-1]||{}).d||"")+'</span></div>'}
+  return '<div class="dshb">'+a.map(x=>'<i style="height:'+Math.round(x.n/mx*100)+'%"><u>'+(x.n?N(x.n):"")+'</u></i>').join("")+'</div><div style="display:flex;justify-content:space-between;font-size:11px;color:#667"><span>'+esc(String((a[0]||{}).d||"").slice(0,10))+'</span><span>'+esc(String((a[a.length-1]||{}).d||"").slice(0,10))+'</span></div>'}
 function draw(set){const s=st||{},off=Math.max(0,(s.users||0)-(s.online_now||0));
   const g=(n,l)=>'<div><b>'+N(n)+'</b><small>'+l+'</small></div>';
   set('<div class="dshg">'+g(s.users,"إجمالي المستخدمين")+g(s.new_24h,"جدد آخر ٢٤ ساعة")+g(s.online_now,"🟢 متصل الآن")+g(off,"غير متصل")+g(s.new_7d,"جدد آخر ٧ أيام")+g(s.active_24h,"نشطون آخر ٢٤ ساعة")+'</div>'+
