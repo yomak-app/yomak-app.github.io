@@ -18,7 +18,9 @@ function save(){L.ts=Date.now();try{localStorage.setItem(LS,JSON.stringify(L))}c
 const T={tab:"sum",day:today(),month:today().slice(0,7),form:{t:"transfer",c:"SAR"},mode:localStorage.getItem(MODE)||"personal"};
 /* calculations */
 function rule(c,t){return L.rules[c+"|"+t]||null}
-function costOf(e){if(e.p!=null&&e.p!=="")return R2(e.p);if(OPS.indexOf(e.t)<0)return 0;const r=rule(e.c,e.t);return r?R2((r.fix||0)+(r.pct||0)*e.a/100):0}
+/* v156: official bank fee, computed at display time (saved rows are never rewritten). Al Rajhi schedule effective 20/2/2026, alrajhibank.com.sa/en/Personal/Accounts/Products-And-Services-Fees: domestic transfer <=2,500 SAR: 0.5; 2,500-20,000: 1; plus 15% VAT. Above 20,000 varies by branch/online/timing: not auto. */
+function bankFee(e){if(e.t!=="transfer"||e.c!=="SAR"||e.bk!=="الراجحي"||!(e.a>0))return 0;return e.a<=2500?0.575:e.a<=20000?1.15:0}
+function costOf(e){if(e.p!=null&&e.p!=="")return R2(e.p);if(OPS.indexOf(e.t)<0)return 0;const r=rule(e.c,e.t);const rc=r?R2((r.fix||0)+(r.pct||0)*e.a/100):0;return rc>0?rc:bankFee(e)}
 function incomeOf(e){return e.t==="service"?e.a:(e.t==="transfer"||e.t==="deposit"||e.t==="withdraw")?(e.f||0):0}
 function expOf(e){return e.t==="expense"?e.a:0}
 function netOf(e){return e.t==="adjust"?e.a:incomeOf(e)-costOf(e)-expOf(e)}
