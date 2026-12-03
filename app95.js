@@ -10,6 +10,8 @@ function curs(){const u=U(),s=new Set(u.currencies());L().debts.forEach(d=>s.add
 const col=n=>n<-0.004?"#b3261e":"#0f7a63";
 const sgn=(n,F)=>(n>0.004?"+":"")+F(n);
 function stat(c,list){return K.sumDay(list.filter(e=>e.c===c))}
+/* v159: reconciliation of the real office cash: opening + commissions/income - bank fees - expenses +/- adjustments +/- debt settlements (exactly how K.expected builds it). Display only. */
+function reco(c){const o=L().open[c],od=o?o.d:"0000-00-00",ob=o?o.bal:0;const ents=L().e.filter(e=>e.c===c&&e.d>od&&e.d<=SEP);const r=K.sumDay(ents);let st=0;ents.forEach(e=>{if(e.t==="settle")st+=e.a});const R=U().R2;const calc=R(ob+r.inc-r.cost-r.exp+r.adj+st);return{o:o,od:od,ob:ob,inc:r.inc,cost:r.cost,exp:r.exp,adj:r.adj,st:R(st),calc:calc}}
 function opsBreak(c,list){const u=U(),o={};list.filter(e=>e.c===c&&u.OPS.indexOf(e.t)>=0&&e.t!=="service").forEach(e=>{const r=o[e.t]||(o[e.t]={n:0,a:0,f:0,cost:0});r.n++;r.a+=e.a;r.f+=e.f||0;r.cost+=K.costOf(e)});return o}
 function row(label,val,color,big){return '<div style="display:flex;justify-content:space-between;align-items:baseline;padding:'+(big?'10':'6')+'px 0;border-top:1px solid #eef2f1"><span class="muted" style="font-size:'+(big?15:13)+'px">'+label+'</span><b style="font-size:'+(big?20:15)+'px;'+(color?'color:'+color:'')+'">'+val+'</b></div>'}
 function periodBlock(c,title,list){const u=U(),F=u.F,s=stat(c,list),ob=opsBreak(c,list);
@@ -26,7 +28,17 @@ function sum(){const u=U(),F=u.F,E=u.E,now=u.today(),mo=now.slice(0,7),all=L().e
     (o?'':'<div style="font-size:12px;color:#8a5a00;margin:4px 0">لسه ماحددتش رصيد البداية. الرصيد ده يبدأ من صفر. حدده من تبويب العجز.</div>')+
     (cl?'<div class="muted" style="font-size:12px">آخر جرد فعلي: '+F(cl.bal)+' في '+E(cl.d)+'</div>':'')+
     '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0"><div style="background:#eef7f3;border-radius:12px;padding:10px"><small class="muted">ليا بره (مدينون)</small><div class="big" style="color:#0f7a63">'+F(d.recv)+'</div></div><div style="background:#fbf1ef;border-radius:12px;padding:10px"><small class="muted">عليا (دائنون)</small><div class="big" style="color:#b3261e">'+F(d.pay)+'</div></div></div>'+
-    row("رصيد المكتب + ليا بره − عليا","<span dir='ltr'>"+F(b)+" + "+F(d.recv)+" − "+F(d.pay)+"</span>")+row("رسوم البنك المخصومة بالفعل من الرصيد (من البداية)",F(K.sumDay(L().e.filter(e=>e.c===c)).cost),"#8a5a00")+row("الرصيد النهائي بعد الديون والرسوم",F(pos)+' '+E(c),col(pos),1)+
+    (function(){const r=reco(c),F2=u.F,sg=n=>(n>0.004?"+ ":n<-0.004?"− ":"")+F2(Math.abs(n));
+      return '<div style="margin-top:8px"><b>حساب الكاش الفعلي في المكتب</b>'+
+      row("رصيد البداية"+(r.o?" (من "+E(r.od)+")":" (لسه ما اتحددش)"),F2(r.ob))+
+      row("+ عمولات ودخل",F2(r.inc))+row("− رسوم البنك المخصومة",F2(r.cost),"#8a5a00")+row("− مصروفات المكتب",F2(r.exp))+
+      (Math.abs(r.adj)>0.004?row("± تسويات",sg(r.adj)):"")+(Math.abs(r.st)>0.004?row("± سداد ديون (اللي اتسدد فعلاً)",sg(r.st)):"")+
+      row("① الكاش الفعلي في المكتب دلوقتي",F2(b)+' '+E(c),col(b),1)+
+      (Math.abs(r.calc-b)>0.01?'<div style="font-size:12px;color:#b3261e">تنبيه: الحساب من الأرقام فوق ('+F2(r.calc)+') مختلف عن الرصيد المحسوب، راجع التفاصيل.</div>':'')+
+      row("② ليا بره عند الناس (لسه ما وصلش)",F2(d.recv)+' '+E(c),"#0f7a63",1)+
+      row("عليا للناس (لسه ما اتسددش، مش متخصوم من الكاش)","− "+F2(d.pay)+' '+E(c),"#b3261e")+
+      row("③ الإجمالي شامل الديون (① + ② − عليا)",F2(pos)+' '+E(c),col(pos),1)+
+      '<div class="muted" style="font-size:12px;margin-top:4px">الديون اللي عليك بتتخصم من الكاش بس لما تسددها وتسجّل السداد. قبل كده بتظهر في الإجمالي بس.</div></div>'})()+
     periodBlock(c,"النهارده",td)+periodBlock(c,"الشهر ("+E(mo)+")",mn)+
     '<div class="muted" style="font-size:12px;margin-top:8px">الرصيد بالفعل بعد خصم رسوم البنك المسجلة على كل عملية، فمتتخصمش مرتين. صافي الربح = العمولات والدخل − رسوم البنك − المصروفات.</div></div>'});
   return h+bankSection(mn,u.E(mo))}
@@ -137,10 +149,17 @@ window.ykOffPdf=function(){
     two("العمولات والدخل",F(f.s.inc),"26px "+FT,null,42);
     two("رسوم البنك (مخصومة)","- "+F(f.s.cost),"26px "+FT,null,42);
     two(f.s.net<0?"صافي الخسارة بعد الرسوم والمصروفات":"صافي الربح بعد الرسوم والمصروفات",F(Math.abs(f.s.net))+" "+f.c,"bold 30px "+FT,f.s.net<0?"#b3261e":"#123c3a",54);
-    two("رصيد المكتب الحالي",F(f.b),"26px "+FT,null,42);
-    two("ليا بره (مدينون)","+ "+F(f.d.recv),"26px "+FT,"#0f7a63",42);
-    two("عليا (مديونية)","- "+F(f.d.pay),"26px "+FT,"#b3261e",42);
-    two("رسوم البنك المخصومة من الرصيد (من البداية)","- "+F(K.sumDay(L().e.filter(e=>e.c===f.c)).cost),"24px "+FT,"#8a5a00",40);two("الرصيد النهائي بعد الديون والرسوم",F(f.pos)+" "+f.c,"bold 36px "+FT,f.pos<0?"#b3261e":"#123c3a",70)});
+    {const r=reco(f.c),sg=n=>(n>0.004?"+ ":n<-0.004?"- ":"")+F(Math.abs(n));
+    two("رصيد البداية"+(r.o?" ("+r.od+")":""),F(r.ob),"24px "+FT,null,40);
+    two("+ عمولات ودخل",F(r.inc),"24px "+FT,null,40);
+    two("- رسوم البنك المخصومة","- "+F(r.cost),"24px "+FT,"#8a5a00",40);
+    two("- مصروفات المكتب","- "+F(r.exp),"24px "+FT,null,40);
+    if(Math.abs(r.adj)>0.004)two("± تسويات",sg(r.adj),"24px "+FT,null,40);
+    if(Math.abs(r.st)>0.004)two("± سداد ديون",sg(r.st),"24px "+FT,null,40);
+    two("1) الكاش الفعلي في المكتب الآن",F(f.b)+" "+f.c,"bold 32px "+FT,f.b<0?"#b3261e":"#123c3a",60);
+    two("2) ليا بره عند الناس",F(f.d.recv)+" "+f.c,"bold 30px "+FT,"#0f7a63",54);
+    two("عليا للناس (لم يسدد، غير مخصوم من الكاش)","- "+F(f.d.pay),"24px "+FT,"#b3261e",40);
+    two("3) الإجمالي شامل الديون",F(f.pos)+" "+f.c,"bold 36px "+FT,f.pos<0?"#b3261e":"#123c3a",70)}});
   bfin.filter(x=>x.bs.length).forEach(x=>{const c=x.c;np();line("المفقودات (خصومات البنوك) · "+m+" · "+c,"bold 40px "+FT,"#b3261e",64);
     x.bs.forEach(r=>{line("البنك: "+r.k,"bold 30px "+FT,"#0f7a63",48);two("عدد التحويلات "+r.tn+" · بمبلغ "+F(r.ta),"عمولات التحويل "+F(r.tf),"24px "+FT,null,38);two("عمولات السحب ("+r.wn+" عملية)",F(r.wf),"24px "+FT,null,38);two("خصومات أخرى (إيداع وخدمات)",F(r.df+r.of),"24px "+FT,null,38);two("إجمالي "+r.k,F(lossOf(r))+" "+c,"bold 26px "+FT,"#b3261e",52);hr()});
     const t=x.bs.reduce((a,r)=>({n:a.n+r.tn,a:a.a+r.ta,tf:a.tf+r.tf,wf:a.wf+r.wf,o:a.o+r.df+r.of}),{n:0,a:0,tf:0,wf:0,o:0});
