@@ -76,7 +76,7 @@ window.ykLTab=function(t){T.tab=t;rr()};
 const curOpts=(sel)=>currencies().map(c=>'<option value="'+E(c)+'"'+(c===sel?" selected":"")+'>'+E(c)+(CN[c]?" - "+CN[c]:"")+'</option>').join("");
 function entryRow(e){const c=costOf(e);const net=netOf(e);
   let line=e.t==="service"?"دخل "+F(e.a):e.t==="expense"?"مصروف "+F(e.a):e.t==="adjust"?"تسوية "+F(e.a):"المبلغ "+F(e.a)+" · عمولتك "+F(e.f||0)+" · خصم "+F(c);
-  return '<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+E(TY[e.t])+(e.bk?' · '+E(e.bk):'')+(e.w?' · '+E(e.w):'')+' · '+E(e.c)+'</b><button class="chip" aria-label="حذف" onclick="ykLDel(\''+e.id+'\')">🗑</button></div><div class="muted" style="font-size:13px">'+E(line)+'</div><div style="font-size:13px">'+(e.t==="adjust"?'':'الصافي: <b>'+F(net)+'</b>')+(e.n?' · '+E(e.n):'')+'</div></div>'}
+  return '<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+E(TY[e.t])+(e.bk?' · '+E(e.bk):'')+(e.w?' · '+E(e.w):'')+' · '+E(e.c)+'</b><span style="display:flex;gap:6px"><button class="chip" aria-label="تعديل" onclick="ykLEdit(\''+e.id+'\')">✏️ تعديل</button><button class="chip" aria-label="حذف" onclick="ykLDel(\''+e.id+'\')">🗑</button></span></div><div class="muted" style="font-size:13px">'+E(line)+'</div><div style="font-size:13px">'+(e.t==="adjust"?'':'الصافي: <b>'+F(net)+'</b>')+(e.n?' · '+E(e.n):'')+'</div></div>'}
 function sumCards(list,title){
   const by={};list.forEach(e=>{(by[e.c]=by[e.c]||[]).push(e)});
   const cs_=Object.keys(by);if(!cs_.length)return '<p class="muted">مفيش عمليات.</p>';
@@ -98,6 +98,26 @@ window.ykLPrev=function(){const e=readForm();const el_=document.getElementById("
   const c=costOf(e),inc=incomeOf(e);el_.textContent=OPS.indexOf(e.t)>=0?"الخصم المتوقع "+F(c)+" · صافي ربح العملية "+F(inc-c)+" "+e.c:e.t==="expense"?"هيتخصم من الربح "+F(e.a):""};
 window.ykLSave=function(){const e=readForm();if(e.a==null||(e.t!=="adjust"&&e.a<=0))return msg("اكتب المبلغ");if(e.t==="adjust"&&e.a===0)return msg("اكتب المبلغ");
   if(e.bk)try{localStorage.setItem("yk_lastbank",e.bk)}catch(x){}L.e.push(e);save();msg("اتسجلت");rr()};
+/* v161: edit an entry in place (same id; saved over it; fee logic stays automatic via costOf) */
+window.ykLEdit=function(id){const e=L.e.find(x=>x.id===id);if(!e)return;const isOp=e.t==="transfer"||e.t==="deposit"||e.t==="withdraw",hasBk=OPS.indexOf(e.t)>=0&&e.t!=="service",v=x=>E(x==null?"":x);
+  openModal('<button class="close" aria-label="إغلاق" onclick="closeModal()">×</button><h3>تعديل '+E(TY[e.t]||"")+'</h3>'+
+  '<label class="lbl">التاريخ</label><input class="input" type="date" id="eD" value="'+v(e.d)+'">'+
+  '<label class="lbl">العملة</label><select class="input" id="eC">'+curOpts(e.c)+'</select>'+
+  '<label class="lbl">'+(e.t==="service"?"دخل الخدمة":e.t==="expense"?"قيمة المصروف":e.t==="adjust"?"المبلغ (سالب لو نقص)":"مبلغ العملية")+'</label><input class="input" id="eA" inputmode="decimal" value="'+v(e.a)+'">'+
+  (hasBk?'<label class="lbl">البنك</label><select class="input" id="eB"><option value="">بدون بنك</option>'+BANKS.map(b=>'<option'+(b===e.bk?" selected":"")+'>'+E(b)+'</option>').join("")+(e.bk&&BANKS.indexOf(e.bk)<0?'<option selected>'+E(e.bk)+'</option>':'')+'</select>':'')+
+  (isOp?'<label class="lbl">عمولتك</label><input class="input" id="eF" inputmode="decimal" value="'+v(e.f||0)+'"><label class="lbl">الخصم الفعلي (فاضي = تلقائي)</label><input class="input" id="eP" inputmode="decimal" value="'+v(e.p)+'"><label class="lbl">لمين / من مين</label><input class="input" id="eW" maxlength="60" value="'+v(e.w)+'">':'')+
+  (e.t==="service"?'<label class="lbl">تكلفة الخدمة عليك (اختياري)</label><input class="input" id="eP" inputmode="decimal" value="'+v(e.p)+'">':'')+
+  '<label class="lbl">ملاحظة</label><input class="input" id="eN" maxlength="80" value="'+v(e.n)+'"><button class="primary" style="width:100%;margin-top:8px" onclick="ykLEditGo(\''+id+'\')">حفظ التعديل</button>')};
+window.ykLEditGo=function(id){const e=L.e.find(x=>x.id===id);if(!e)return;const g=k=>{const x=document.getElementById(k);return x?x.value.trim():null};
+  const num=s=>{const n=parseFloat(String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(",","."));return isFinite(n)?n:null};
+  const a=num(g("eA"));if(a==null||(e.t!=="adjust"&&a<=0)||(e.t==="adjust"&&a===0))return msg("اكتب المبلغ");
+  const d=g("eD");if(!d)return msg("اكتب التاريخ");
+  e.d=d;e.c=g("eC")||e.c;e.a=a;e.n=g("eN")||"";
+  if(g("eB")!==null)e.bk=g("eB");
+  if(g("eF")!==null)e.f=num(g("eF"))||0;
+  if(g("eP")!==null)e.p=g("eP")===""?null:num(g("eP"));
+  if(g("eW")!==null)e.w=g("eW");
+  e.u=Date.now();save();closeModal();msg("اتعدلت");rr()};
 window.ykLDel=function(id){if(!confirm("حذف العملية؟"))return;L.e=L.e.filter(x=>x.id!==id);L.del=(L.del||[]).concat([id]);save();rr()};
 function tabMonth(){const m=T.month;const list=L.e.filter(e=>e.d.slice(0,7)===m);
   const days=[...new Set(list.map(e=>e.d))].sort().reverse();
