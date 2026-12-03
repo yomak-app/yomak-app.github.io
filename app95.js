@@ -11,12 +11,16 @@ const col=n=>n<-0.004?"#b3261e":"#0f7a63";
 const sgn=(n,F)=>(n>0.004?"+":"")+F(n);
 function stat(c,list){return K.sumDay(list.filter(e=>e.c===c))}
 /* v159: reconciliation of the real office cash: opening + commissions/income - bank fees - expenses +/- adjustments +/- debt settlements (exactly how K.expected builds it). Display only. */
-function reco(c){const o=L().open[c],od=o?o.d:"0000-00-00",ob=o?o.bal:0;const ents=L().e.filter(e=>e.c===c&&e.d>od&&e.d<=SEP);const r=K.sumDay(ents);let st=0;ents.forEach(e=>{if(e.t==="settle")st+=e.a});const R=U().R2;const calc=R(ob+r.inc-r.cost-r.exp+r.adj+st);return{o:o,od:od,ob:ob,inc:r.inc,cost:r.cost,exp:r.exp,adj:r.adj,st:R(st),calc:calc}}
+function reco(c){const o=L().open[c],od=o?o.d:"0000-00-00",ob=o?o.bal:0;const ents=L().e.filter(e=>e.c===c&&e.d>od&&e.d<=SEP);const r=K.sumDay(ents);let st=0;ents.forEach(e=>{if(e.t==="settle")st+=e.a});const R=U().R2;const calc=R(ob+r.inc-r.cost-r.exp+r.adj+st);const sc=R(ents.filter(e=>e.t==="service").reduce((x,e)=>x+K.costOf(e),0));return{o:o,od:od,ob:ob,inc:r.inc,cost:r.cost,bank:R(r.cost-sc),svc:sc,exp:r.exp,adj:r.adj,st:R(st),calc:calc}}
 function opsBreak(c,list){const u=U(),o={};list.filter(e=>e.c===c&&u.OPS.indexOf(e.t)>=0&&e.t!=="service").forEach(e=>{const r=o[e.t]||(o[e.t]={n:0,a:0,f:0,cost:0});r.n++;r.a+=e.a;r.f+=e.f||0;r.cost+=K.costOf(e)});return o}
+/* v160: split profit: operations (transfer/deposit/withdraw) vs services, plus per-service-type counts. Service "type" is the entry note (n); empty = uncategorized. Display only. */
+function opsProf(c,list){let inc=0,cost=0;list.filter(e=>e.c===c&&isOp(e)).forEach(e=>{inc+=K.incomeOf(e);cost+=K.costOf(e)});const u=U();return{inc:u.R2(inc),cost:u.R2(cost),profit:u.R2(inc-cost)}}
+function svcStats(c,list){const m={};let inc=0,cost=0;list.filter(e=>e.c===c&&e.t==="service").forEach(e=>{const k=(e.n||"").trim()||"خدمة بدون وصف";const co=K.costOf(e);const r=m[k]||(m[k]={k:k,n:0,a:0,cost:0});r.n++;r.a+=e.a;r.cost+=co;inc+=e.a;cost+=co});const u=U();return{rows:Object.values(m).sort((a,b)=>b.a-a.a),inc:u.R2(inc),cost:u.R2(cost),profit:u.R2(inc-cost)}}
 function row(label,val,color,big){return '<div style="display:flex;justify-content:space-between;align-items:baseline;padding:'+(big?'10':'6')+'px 0;border-top:1px solid #eef2f1"><span class="muted" style="font-size:'+(big?15:13)+'px">'+label+'</span><b style="font-size:'+(big?20:15)+'px;'+(color?'color:'+color:'')+'">'+val+'</b></div>'}
-function periodBlock(c,title,list){const u=U(),F=u.F,s=stat(c,list),ob=opsBreak(c,list);
+function periodBlock(c,title,list){const u=U(),F=u.F,E=u.E,s=stat(c,list),ob=opsBreak(c,list),op=opsProf(c,list),sv=svcStats(c,list);
   const lbl={deposit:"الإيداعات",withdraw:"السحوبات",transfer:"التحويلات"};
-  let h='<div style="margin-top:12px"><b>'+title+'</b>'+row("عمولات ودخل",F(s.inc))+row("رسوم البنك على التحويل والإيداع",F(s.cost),s.cost>0?"#8a5a00":"")+row("مصروفات المكتب",F(s.exp))+row(s.net<-0.004?"صافي الخسارة":"صافي الربح",F(Math.abs(s.net))+' '+u.E(c),col(s.net),1);
+  let h='<div style="margin-top:12px"><b>'+title+'</b>'+row("عمولات ودخل",F(s.inc))+row("رسوم البنك على التحويل والإيداع والسحب",F(op.cost),op.cost>0?"#8a5a00":"")+(sv.cost>0?row("تكلفة الخدمات",F(sv.cost)):"")+row("ربح التحويلات والإيداع والسحب",F(op.profit))+row("ربح الخدمات",F(sv.profit))+row("إجمالي الربح قبل المصروفات",F(u.R2(op.profit+sv.profit)))+row("مصروفات المكتب",F(s.exp))+row(s.net<-0.004?"صافي الخسارة":"صافي الربح",F(Math.abs(s.net))+' '+E(c),col(s.net),1);
+  if(sv.rows.length)h+='<div style="margin-top:6px">'+sv.rows.map(r=>'<div class="muted" style="font-size:12px">'+E(r.k)+': '+r.n+' '+(r.n>1?'خدمات':'خدمة')+' · دخل '+F(r.a)+' · تكلفة '+F(r.cost)+' · ربح '+F(u.R2(r.a-r.cost))+'</div>').join("")+'</div>';
   const ks=Object.keys(ob);if(ks.length){h+='<div style="margin-top:6px">'+ks.map(t=>'<div class="muted" style="font-size:12px">'+lbl[t]+': '+ob[t].n+' عملية بمبلغ '+F(ob[t].a)+' · عمولة '+F(ob[t].f)+' · رسوم '+F(ob[t].cost)+'</div>').join("")+'</div>'}
   return h+'</div>'}
 function sum(){const u=U(),F=u.F,E=u.E,now=u.today(),mo=now.slice(0,7),all=L().e;
@@ -31,7 +35,7 @@ function sum(){const u=U(),F=u.F,E=u.E,now=u.today(),mo=now.slice(0,7),all=L().e
     (function(){const r=reco(c),F2=u.F,sg=n=>(n>0.004?"+ ":n<-0.004?"− ":"")+F2(Math.abs(n));
       return '<div style="margin-top:8px"><b>حساب الكاش الفعلي في المكتب</b>'+
       row("رصيد البداية"+(r.o?" (من "+E(r.od)+")":" (لسه ما اتحددش)"),F2(r.ob))+
-      row("+ عمولات ودخل",F2(r.inc))+row("− رسوم البنك المخصومة",F2(r.cost),"#8a5a00")+row("− مصروفات المكتب",F2(r.exp))+
+      row("+ عمولات ودخل",F2(r.inc))+row("− رسوم البنك المخصومة",F2(r.bank),"#8a5a00")+(r.svc>0?row("− تكلفة الخدمات",F2(r.svc)):"")+row("− مصروفات المكتب",F2(r.exp))+
       (Math.abs(r.adj)>0.004?row("± تسويات",sg(r.adj)):"")+(Math.abs(r.st)>0.004?row("± سداد ديون (اللي اتسدد فعلاً)",sg(r.st)):"")+
       row("① الكاش الفعلي في المكتب دلوقتي",F2(b)+' '+E(c),col(b),1)+
       (Math.abs(r.calc-b)>0.01?'<div style="font-size:12px;color:#b3261e">تنبيه: الحساب من الأرقام فوق ('+F2(r.calc)+') مختلف عن الرصيد المحسوب، راجع التفاصيل.</div>':'')+
@@ -40,7 +44,7 @@ function sum(){const u=U(),F=u.F,E=u.E,now=u.today(),mo=now.slice(0,7),all=L().e
       row("③ الإجمالي شامل الديون (① + ② − عليا)",F2(pos)+' '+E(c),col(pos),1)+
       '<div class="muted" style="font-size:12px;margin-top:4px">الديون اللي عليك بتتخصم من الكاش بس لما تسددها وتسجّل السداد. قبل كده بتظهر في الإجمالي بس.</div></div>'})()+
     periodBlock(c,"النهارده",td)+periodBlock(c,"الشهر ("+E(mo)+")",mn)+
-    '<div class="muted" style="font-size:12px;margin-top:8px">الرصيد بالفعل بعد خصم رسوم البنك المسجلة على كل عملية، فمتتخصمش مرتين. صافي الربح = العمولات والدخل − رسوم البنك − المصروفات.</div></div>'});
+    '<div class="muted" style="font-size:12px;margin-top:8px">الرصيد بالفعل بعد خصم رسوم البنك المسجلة على كل عملية، فمتتخصمش مرتين. صافي الربح = ربح التحويلات والإيداع والسحب + ربح الخدمات − المصروفات.</div></div>'});
   return h+bankSection(mn,u.E(mo))}
 /* per-bank accounts and losses (bank deductions) */
 let BF="";
@@ -128,9 +132,13 @@ window.ykOffPdf=function(){
     const lb={deposit:"إيداعات",withdraw:"سحوبات",transfer:"تحويلات"};
     Object.keys(ob).forEach(t=>line(lb[t]+": "+ob[t].n+" عملية · بمبلغ "+F(ob[t].a)+" · عمولة "+F(ob[t].f)+" · رسوم بنك "+F(ob[t].cost),"24px "+FT,null,38));
     y+=8;hr();
-    two("العمولات والدخل",F(s.inc));two("رسوم البنك على التحويل والإيداع","- "+F(s.cost));two("مصروفات المكتب","- "+F(s.exp));
+    const sv=svcStats(c,list),op=opsProf(c,list);
+    two("العمولات والدخل",F(s.inc));two("رسوم البنك على التحويل والإيداع والسحب","- "+F(op.cost));if(sv.cost>0)two("تكلفة الخدمات","- "+F(sv.cost));
+    two("ربح التحويلات والإيداع والسحب",F(op.profit),"26px "+FT,null,42);two("ربح الخدمات",F(sv.profit),"26px "+FT,null,42);
+    if(sv.rows.length){line("الخدمات","bold 26px "+FT,null,44);sv.rows.forEach(r=>two("   "+r.k+": "+r.n+" "+(r.n>1?"خدمات":"خدمة")+" · دخل "+F(r.a),"تكلفة "+F(r.cost)+" · ربح "+F(u.R2(r.a-r.cost)),"22px "+FT,"#5b6f6b",32))}
+    two("إجمالي الربح قبل المصروفات",F(u.R2(op.profit+sv.profit)),"26px "+FT,null,42);two("مصروفات المكتب","- "+F(s.exp));
     two(s.net<0?"صافي الخسارة":"صافي الربح",F(Math.abs(s.net))+" "+c,"bold 30px "+FT,s.net<0?"#b3261e":"#0f7a63",54);
-    fin.push({c:c,s:s,d:d,b:b,pos:pos});
+    fin.push({c:c,s:s,d:d,b:b,pos:pos,opP:op.profit,svP:sv.profit,opC:op.cost,svC:sv.cost});
     const bs=bankStats(c,list);
     if(bs.length){line("الحسابات البنكية","bold 32px "+FT,null,52);
       bs.forEach(r=>{line("البنك: "+r.k,"bold 28px "+FT,"#0f7a63",42);two("عدد التحويلات: "+r.tn+" · إجمالي المحوّل "+F(r.ta),"عمولة التحويل "+F(r.tf),"24px "+FT,null,36);
@@ -147,12 +155,16 @@ window.ykOffPdf=function(){
   np();line("الخلاصة النهائية · "+m,"bold 44px "+FT,null,70);
   fin.forEach(f=>{line("العملة: "+f.c,"bold 34px "+FT,"#0f7a63",56);hr();
     two("العمولات والدخل",F(f.s.inc),"26px "+FT,null,42);
-    two("رسوم البنك (مخصومة)","- "+F(f.s.cost),"26px "+FT,null,42);
+    two("رسوم البنك على العمليات (مخصومة)","- "+F(f.opC),"26px "+FT,null,42);
+    if(f.svC>0)two("تكلفة الخدمات (مخصومة)","- "+F(f.svC),"26px "+FT,null,42);
+    two("ربح التحويلات والإيداع والسحب",F(f.opP),"26px "+FT,null,42);
+    two("ربح الخدمات",F(f.svP),"26px "+FT,null,42);
     two(f.s.net<0?"صافي الخسارة بعد الرسوم والمصروفات":"صافي الربح بعد الرسوم والمصروفات",F(Math.abs(f.s.net))+" "+f.c,"bold 30px "+FT,f.s.net<0?"#b3261e":"#123c3a",54);
     {const r=reco(f.c),sg=n=>(n>0.004?"+ ":n<-0.004?"- ":"")+F(Math.abs(n));
     two("رصيد البداية"+(r.o?" ("+r.od+")":""),F(r.ob),"24px "+FT,null,40);
     two("+ عمولات ودخل",F(r.inc),"24px "+FT,null,40);
-    two("- رسوم البنك المخصومة","- "+F(r.cost),"24px "+FT,"#8a5a00",40);
+    two("- رسوم البنك المخصومة","- "+F(r.bank),"24px "+FT,"#8a5a00",40);
+    if(r.svc>0)two("- تكلفة الخدمات","- "+F(r.svc),"24px "+FT,null,40);
     two("- مصروفات المكتب","- "+F(r.exp),"24px "+FT,null,40);
     if(Math.abs(r.adj)>0.004)two("± تسويات",sg(r.adj),"24px "+FT,null,40);
     if(Math.abs(r.st)>0.004)two("± سداد ديون",sg(r.st),"24px "+FT,null,40);
