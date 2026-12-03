@@ -11,7 +11,7 @@ const col=n=>n<-0.004?"#b3261e":"#0f7a63";
 const sgn=(n,F)=>(n>0.004?"+":"")+F(n);
 function stat(c,list){return K.sumDay(list.filter(e=>e.c===c))}
 /* v159: reconciliation of the real office cash: opening + commissions/income - bank fees - expenses +/- adjustments +/- debt settlements (exactly how K.expected builds it). Display only. */
-function reco(c){const o=L().open[c],od=o?o.d:"0000-00-00",ob=o?o.bal:0;const ents=L().e.filter(e=>e.c===c&&e.d>od&&e.d<=SEP);const r=K.sumDay(ents);let st=0;ents.forEach(e=>{if(e.t==="settle")st+=e.a});const R=U().R2;const calc=R(ob+r.inc-r.cost-r.exp+r.adj+st);const sc=R(ents.filter(e=>e.t==="service").reduce((x,e)=>x+K.costOf(e),0));const mo0=U().today().slice(0,7),xs=o?L().e.filter(e=>e.c===c&&e.d<=od&&e.d.slice(0,7)===mo0&&e.t!=="settle"):[],xv=R(xs.reduce((q,e)=>q+U().netOf(e),0));return{xn:xs.length,xv:xv,o:o,od:od,ob:ob,inc:r.inc,cost:r.cost,bank:R(r.cost-sc),svc:sc,exp:r.exp,adj:r.adj,st:R(st),calc:calc}}
+function reco(c){const o=L().open[c],od=o?o.d:"0000-00-00",ob=o?o.bal:0;const ents=L().e.filter(e=>e.c===c&&e.d>=od&&e.d<=SEP);const r=K.sumDay(ents);let st=0;ents.forEach(e=>{if(e.t==="settle")st+=e.a});const R=U().R2;const calc=R(ob+r.inc-r.cost-r.exp+r.adj+st);const sc=R(ents.filter(e=>e.t==="service").reduce((x,e)=>x+K.costOf(e),0));const mo0=U().today().slice(0,7),xs=o?L().e.filter(e=>e.c===c&&e.d<od&&e.d.slice(0,7)===mo0&&e.t!=="settle"):[],xv=R(xs.reduce((q,e)=>q+U().netOf(e),0));return{xn:xs.length,xv:xv,o:o,od:od,ob:ob,inc:r.inc,cost:r.cost,bank:R(r.cost-sc),svc:sc,exp:r.exp,adj:r.adj,st:R(st),calc:calc}}
 function opsBreak(c,list){const u=U(),o={};list.filter(e=>e.c===c&&u.OPS.indexOf(e.t)>=0&&e.t!=="service").forEach(e=>{const r=o[e.t]||(o[e.t]={n:0,a:0,f:0,cost:0});r.n++;r.a+=e.a;r.f+=e.f||0;r.cost+=K.costOf(e)});return o}
 /* v160: split profit: operations (transfer/deposit/withdraw) vs services, plus per-service-type counts. Service "type" is the entry note (n); empty = uncategorized. Display only. */
 function opsProf(c,list){let inc=0,cost=0;list.filter(e=>e.c===c&&isOp(e)).forEach(e=>{inc+=K.incomeOf(e);cost+=K.costOf(e)});const u=U();return{inc:u.R2(inc),cost:u.R2(cost),profit:u.R2(inc-cost)}}
@@ -37,7 +37,7 @@ function sum(){const u=U(),F=u.F,E=u.E,now=u.today(),mo=now.slice(0,7),all=L().e
       row("رصيد البداية"+(r.o?" (من "+E(r.od)+")":" (لسه ما اتحددش)"),F2(r.ob))+
       row("+ عمولات ودخل",F2(r.inc))+row("− رسوم البنك المخصومة",F2(r.bank),"#8a5a00")+(r.svc>0?row("− تكلفة الخدمات",F2(r.svc)):"")+row("− مصروفات المكتب",F2(r.exp))+
       (Math.abs(r.adj)>0.004?row("± تسويات",sg(r.adj)):"")+(Math.abs(r.st)>0.004?row("± سداد ديون (اللي اتسدد فعلاً)",sg(r.st)):"")+
-      row("① الكاش الفعلي في المكتب دلوقتي",F2(b)+' '+E(c),col(b),1)+(r.xn?'<div style="font-size:12px;color:#b3261e;margin:4px 0">تنبيه: '+r.xn+' عملية في الشهر تاريخها '+E(r.od)+' أو قبله (يوم رصيد البداية) فمش داخلة في الكاش، صافيها '+F2(r.xv)+'. الرصيد بيحسب العمليات بعد تاريخ رصيد البداية بس. لو رصيد البداية اتكتب بعد العمليات دي، الربح بتاعها مش في الكاش.</div>':'')+
+      row("① الكاش الفعلي في المكتب دلوقتي",F2(b)+' '+E(c),col(b),1)+(r.xn?'<div style="font-size:12px;color:#b3261e;margin:4px 0">تنبيه: '+r.xn+' عملية في الشهر تاريخها قبل '+E(r.od)+' (يوم رصيد البداية) فمش داخلة في الكاش، صافيها '+F2(r.xv)+'. رصيد البداية هو كاش أول يوم التاريخ ده، والعمليات من نفس اليوم وبعده بتتحسب.</div>':'')+
       (Math.abs(r.calc-b)>0.01?'<div style="font-size:12px;color:#b3261e">تنبيه: الحساب من الأرقام فوق ('+F2(r.calc)+') مختلف عن الرصيد المحسوب، راجع التفاصيل.</div>':'')+
       row("② ليا بره عند الناس (لسه ما وصلش)",F2(d.recv)+' '+E(c),"#0f7a63",1)+
       row("عليا للناس (لسه ما اتسددش، مش متخصوم من الكاش)","− "+F2(d.pay)+' '+E(c),"#b3261e")+
@@ -99,7 +99,7 @@ window.ykDebtPayGo=function(id){const d=L().debts.find(x=>x.id===id);if(!d)retur
 /* statement with running balance */
 let SC="";
 function stmtRows(c,from,to){const u=U(),o=L().open[c],od=o?o.d:"0000-00-00";let b=o?o.bal:0;const rows=[];
-  L().e.filter(e=>e.c===c&&e.d>od).sort((a,b2)=>a.d<b2.d?-1:a.d>b2.d?1:(a.u||0)-(b2.u||0)).forEach(e=>{const ch=u.netOf(e)+(e.t==="settle"?e.a:0);b+=ch;rows.push({e:e,ch:ch,b:b})});
+  L().e.filter(e=>e.c===c&&e.d>=od).sort((a,b2)=>a.d<b2.d?-1:a.d>b2.d?1:(a.u||0)-(b2.u||0)).forEach(e=>{const ch=u.netOf(e)+(e.t==="settle"?e.a:0);b+=ch;rows.push({e:e,ch:ch,b:b})});
   const before=rows.filter(r=>from&&r.e.d<from);const start=before.length?before[before.length-1].b:(o?o.bal:0);
   return{start:start,open:o,rows:rows.filter(r=>(!from||r.e.d>=from)&&(!to||r.e.d<=to))}}
 function desc(e){const T=U().TY,F=U().F;if(e.t==="settle")return e.n||"سداد دين";const base=T[e.t]+(e.w?" · "+e.w:"");if(e.t==="service")return base+" · دخل "+F(e.a);if(e.t==="expense")return base+" · "+F(e.a);if(e.t==="adjust")return base;return base+" · مبلغ "+F(e.a)+" · عمولة "+F(e.f||0)+" · رسوم "+F(K.costOf(e))}
@@ -169,7 +169,7 @@ window.ykOffPdf=function(){
     if(Math.abs(r.adj)>0.004)two("± تسويات",sg(r.adj),"24px "+FT,null,40);
     if(Math.abs(r.st)>0.004)two("± سداد ديون",sg(r.st),"24px "+FT,null,40);
     two("1) الكاش الفعلي في المكتب الآن",F(f.b)+" "+f.c,"bold 32px "+FT,f.b<0?"#b3261e":"#123c3a",60);
-    if(r.xn)two("تنبيه: "+r.xn+" عملية تاريخها "+r.od+" أو قبله غير داخلة في الكاش","صافيها "+F(r.xv),"22px "+FT,"#b3261e",36);
+    if(r.xn)two("تنبيه: "+r.xn+" عملية تاريخها قبل "+r.od+" غير داخلة في الكاش","صافيها "+F(r.xv),"22px "+FT,"#b3261e",36);
     two("2) ليا بره عند الناس",F(f.d.recv)+" "+f.c,"bold 30px "+FT,"#0f7a63",54);
     two("عليا للناس (لم يسدد، غير مخصوم من الكاش)","- "+F(f.d.pay),"24px "+FT,"#b3261e",40);
     two("3) الإجمالي شامل الديون",F(f.pos)+" "+f.c,"bold 36px "+FT,f.pos<0?"#b3261e":"#123c3a",70)}});

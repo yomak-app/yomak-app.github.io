@@ -30,9 +30,9 @@ function expOf(e){return e.t==="expense"?e.a:0}
 function netOf(e){return e.t==="adjust"?e.a:incomeOf(e)-costOf(e)-expOf(e)}
 function currencies(){const s=new Set(L.cur||[]);L.e.forEach(e=>s.add(e.c));return[...s]}
 function sumDay(list){const r={n:0,inc:0,cost:0,exp:0,adj:0};list.forEach(e=>{if(e.t==="settle")return;if(e.t==="adjust"){r.adj+=e.a;return}if(e.t!=="expense")r.n++;r.inc+=incomeOf(e);r.cost+=costOf(e);r.exp+=expOf(e)});r.profit=r.inc-r.cost;r.net=r.profit-r.exp;return r}
-function expected(c,d){const o=L.open[c];const od=o?o.d:"0000-00-00";let b=o?o.bal:0;L.e.forEach(e=>{if(e.c===c&&e.d>od&&e.d<=d)b+=netOf(e)+(e.t==="settle"?e.a:0)});return b}
+function expected(c,d){const o=L.open[c];const od=o?o.d:"0000-00-00";let b=o?o.bal:0;L.e.forEach(e=>{if(e.c===c&&e.d>=od&&e.d<=d)b+=netOf(e)+(e.t==="settle"?e.a:0)});return b}
 function closesOf(c){return L.closes.filter(x=>x.c===c).sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:(a.u||0)-(b.u||0))}
-function gaps(c){const cl=closesOf(c);const o=L.open[c];let prevD=o?o.d:"0000-00-00",prevG=0;return cl.map(x=>{const g=R2(expected(c,x.d)-x.bal);const per=R2(g-prevG);const ents=L.e.filter(e=>e.c===c&&e.d>prevD&&e.d<=x.d);const r={x,total:g,per,from:prevD,ents};prevD=x.d;prevG=g;return r})}
+function gaps(c){const cl=closesOf(c);const o=L.open[c];let prevD=o?o.d:"0000-00-00",prevG=0;return cl.map((x,i)=>{const g=R2(expected(c,x.d)-x.bal);const per=R2(g-prevG);const ents=L.e.filter(e=>e.c===c&&(i===0?e.d>=prevD:e.d>prevD)&&e.d<=x.d);const r={x,total:g,per,from:prevD,ents};prevD=x.d;prevG=g;return r})}
 function cands(c,g){if(g<=0.005)return[];const cnt={};g.ents||0;return[]}
 function explain(c,row){const g=row.per;const out=[];if(Math.abs(g)<0.01)return out;
   const cnt={};row.ents.forEach(e=>{if(["transfer","deposit","withdraw"].indexOf(e.t)>=0&&e.p==null)cnt[e.t]=(cnt[e.t]||0)+1});
@@ -130,8 +130,8 @@ function tabGap(){
   let h='<div class="card"><p class="muted">العجز هو الفرق بين الرصيد المتوقع (حسب اللي سجلته والقواعد) والرصيد الفعلي (كاش + حسابات) لكل عملة. حدد رصيد البداية مرة، وبعدين اقفل اليوم بالرصيد الفعلي، والتطبيق يوضحلك العجز.</p></div>';
   currencies().forEach(c=>{
     const o=L.open[c];h+='<div class="card"><b>'+E(c)+'</b>';
-    if(!o){h+='<p class="muted">رصيد البداية (كل فلوس المكتب بالعملة دي، كاش + حسابات):</p><input class="input" id="gO_'+E(c)+'" inputmode="decimal" placeholder="الرصيد الحالي"><button class="primary" style="width:100%" onclick="ykLOpen(\''+c+'\')">تثبيت رصيد البداية</button></div>';return}
-    h+='<div class="muted" style="font-size:13px">بداية الحساب: '+F(o.bal)+' في '+E(o.d)+' <button class="chip" onclick="ykLOpenDel(\''+c+'\')">تغيير</button></div><div style="display:flex;gap:6px;margin-top:8px"><input class="input" type="date" id="gD_'+E(c)+'" value="'+E(today())+'"><input class="input" id="gB_'+E(c)+'" inputmode="decimal" placeholder="الرصيد الفعلي الآن"></div><button class="primary" style="width:100%" onclick="ykLClose(\''+c+'\')">اقفل اليوم</button>';
+    if(!o){h+='<p class="muted">رصيد البداية (كل فلوس المكتب بالعملة دي، كاش + حسابات):</p><input class="input" id="gO_'+E(c)+'" inputmode="decimal" placeholder="رصيد المكتب في أول اليوم ده"><label class="lbl">الرصيد ده في أول يوم (التاريخ)</label><input class="input" type="date" id="gOD_'+E(c)+'" value="'+E(today())+'"><button class="primary" style="width:100%" onclick="ykLOpen(\''+c+'\')">تثبيت رصيد البداية</button></div>';return}
+    h+='<div class="muted" style="font-size:13px">بداية الحساب: '+F(o.bal)+' في '+E(o.d)+' <button class="chip" onclick="ykLOpenDel(\''+c+'\')">تغيير</button></div><div class="muted" style="font-size:12px;margin-top:6px">الرصيد ده هو كاش أول يوم التاريخ ده. تغيير التاريخ بس (من غير مسح حاجة):</div><div style="display:flex;gap:6px"><input class="input" type="date" id="gOE_'+E(c)+'" value="'+E(o.d)+'"><button class="chip" onclick="ykLOpenDate(\''+c+'\')">حفظ التاريخ</button></div><div style="display:flex;gap:6px;margin-top:8px"><input class="input" type="date" id="gD_'+E(c)+'" value="'+E(today())+'"><input class="input" id="gB_'+E(c)+'" inputmode="decimal" placeholder="الرصيد الفعلي الآن"></div><button class="primary" style="width:100%" onclick="ykLClose(\''+c+'\')">اقفل اليوم</button>';
     const gp=gaps(c).reverse();const tot=gp.reduce((s,r)=>s+r.per,0);
     if(gp.length)h+='<div style="margin-top:10px"><small class="muted">إجمالي العجز حتى الآن</small><div class="big" style="color:'+(tot>0.005?"#b3261e":"#0f7a63")+'">'+(tot>0.005?F(tot):tot<-0.005?"زيادة "+F(-tot):"مظبوط ✓")+' '+E(c)+'</div></div>';
     gp.forEach(r=>{const ex=explain(c,r);const byDay={};r.ents.forEach(e=>{const k=e.d;byDay[k]=byDay[k]||{};byDay[k][e.t]=(byDay[k][e.t]||0)+1});
@@ -143,10 +143,11 @@ function tabGap(){
       '<div style="text-align:left"><button class="chip" aria-label="حذف" onclick="ykLDel(\''+r.x.id+'\')">حذف القفل 🗑</button></div></div>'});
     h+='</div>'});
   return h}
-window.ykLOpen=function(c){const v=parseFloat(String((document.getElementById("gO_"+c)||{}).value||"").replace(",","."));if(!isFinite(v))return msg("اكتب الرصيد");L.open[c]={d:today(),bal:v};save();rr()};
+window.ykLOpen=function(c){const v=parseFloat(String((document.getElementById("gO_"+c)||{}).value||"").replace(",","."));if(!isFinite(v))return msg("اكتب الرصيد");const od_=((document.getElementById("gOD_"+c)||{}).value||"")||today();L.open[c]={d:od_,bal:v};save();rr()};
+window.ykLOpenDate=function(c){const o=L.open[c],v=(document.getElementById("gOE_"+c)||{}).value;if(!o||!v)return msg("اختار التاريخ");o.d=v;save();msg("اتغير تاريخ رصيد البداية");rr()};
 window.ykLOpenDel=function(c){if(!confirm("تغيير رصيد البداية هيعيد حساب العجز. متأكد؟"))return;delete L.open[c];L.closes=L.closes.filter(x=>x.c!==c);save();rr()};
 window.ykLClose=function(c){const d=(document.getElementById("gD_"+c)||{}).value||today();const v=parseFloat(String((document.getElementById("gB_"+c)||{}).value||"").replace(",","."));if(!isFinite(v))return msg("اكتب الرصيد الفعلي");
-  const o=L.open[c];if(o&&d<=o.d)return msg("التاريخ لازم يكون بعد بداية الحساب");
+  const o=L.open[c];if(o&&d<o.d)return msg("التاريخ لازم يكون في يوم رصيد البداية أو بعده");
   L.closes=L.closes.filter(x=>!(x.c===c&&x.d===d));L.closes.push({id:nid(),c:c,d:d,bal:v,u:Date.now()});save();rr()};
 function tabRules(){
   let h='<div class="card"><p class="muted">القواعد بتحسب الخصم على كل عملية تلقائي. تقدر تعدله في أي عملية لوحدها.</p>'+bankPicker()+'</div>';
