@@ -1,6 +1,6 @@
 /* v172: per-account server backup of everything that used to live only on the phone (tasks, habits, notes, events, favourites, own entries, orders, jobs, applications, home food, settings, per-chat theme/emoji, read marks, hidden posts, snooze, default audience).
    One private row per user (table user_backup, RLS own-only, no client delete policy). Three-way merge against what this device saw at its last sync:
-   - nothing is ever removed because local is empty or reset: a removal is only sent when this device knew the item and it is now missing, and a mass disappearance (3+ items and over half) is treated as a wipe and restored from the server instead;
+   - nothing is ever removed because local is empty or reset: a removal is only sent when this device knew the item and it is now missing, and a mass disappearance (2+ items and over half) is treated as a wipe and restored from the server instead;
    - first upload is a union, never an overwrite;
    - a new device / reinstall pulls everything back.
    Not covered here (own sync already): expenses, budgets (user_expenses, user_budgets, user_fin), office ledger (user_ledger). Accounts without sign-in stay local. */
@@ -18,7 +18,7 @@ function mergeArray(L,S,K){
   L=Array.isArray(L)?L:[];const R=(S&&Array.isArray(S.items))?S.items:[];const D=new Set((S&&S.del)||[]);K=K||{};
   const lm=new Map(),rm=new Map();L.forEach(x=>lm.set(idOf(x),x));R.forEach(x=>rm.set(idOf(x),x));
   const knownIds=Object.keys(K);const missingLocal=knownIds.filter(id=>!lm.has(id)&&rm.has(id));
-  const wipe=missingLocal.length>=3&&missingLocal.length>knownIds.length*0.5;
+  const wipe=missingLocal.length>=2&&missingLocal.length>knownIds.length*0.5;
   const out=new Map(),newDel=new Set();
   const ids=[...new Set([...lm.keys(),...rm.keys()])];
   ids.forEach(id=>{const l=lm.get(id),r=rm.get(id),k=K[id];
@@ -43,7 +43,7 @@ function mergeArray(L,S,K){
 function mergeKV(L,S,K){ /* L {key:string}, S {key:{v,t}}, K {key:hash}. returns {apply:{key:string|null}, doc:{key:{v,t}}, known} */
   L=L||{};S=S||{};K=K||{};const apply={},doc={},known={};
   const knownKeys=Object.keys(K);const missingLocal=knownKeys.filter(k=>!(k in L)&&S[k]&&S[k].v!=null);
-  const wipe=missingLocal.length>=3&&missingLocal.length>knownKeys.length*0.5;
+  const wipe=missingLocal.length>=2&&missingLocal.length>knownKeys.length*0.5;
   const keys=[...new Set([...Object.keys(L),...Object.keys(S)])];const now=Date.now();
   keys.forEach(k=>{const l=L[k],r=S[k],kh=K[k];
     if(l!==undefined&&r&&r.v!=null){
