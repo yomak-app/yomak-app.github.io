@@ -131,11 +131,14 @@ async function xSync(){
     const rem=await sb("/rest/v1/user_expenses?select=*&order=created_at.asc&limit=5000"),rm={};
     (rem||[]).forEach(r=>rm[r.id]=r);
     const m=ldMap(),seen=new Set();
+    /* v172: a mass disappearance (3+ and over half of what this device knew) is a wipe or reset, not a deliberate delete: never push it to the server, pull the server copy back instead */
+    const lostN=Object.keys(m).filter(k=>d.expenses.find(e=>String(e.id)===k)&&!rm[m[k].u]).length,lostMass=lostN>=3&&lostN>Object.keys(m).length*0.5;
+    const gone=Object.keys(m).filter(k=>!d.expenses.find(e=>String(e.id)===k)),mass=gone.length>=3&&gone.length>Object.keys(m).length*0.5;
     for(const lid of Object.keys(m)){
       const ent=m[lid],loc=d.expenses.find(e=>String(e.id)===lid),r=rm[ent.u];
-      if(!loc){if(r)await sb("/rest/v1/user_expenses?id=eq."+ent.u,{method:"DELETE"});delete m[lid];continue}
+      if(!loc){if(mass){delete m[lid];continue}if(r)await sb("/rest/v1/user_expenses?id=eq."+ent.u,{method:"DELETE"});delete m[lid];continue}
       seen.add(String(loc.id));
-      if(!r){tx(()=>{d.expenses=d.expenses.filter(e=>String(e.id)!==lid)});delete m[lid];changed=true;continue}
+      if(!r){if(lostMass){delete m[lid];continue}tx(()=>{d.expenses=d.expenses.filter(e=>String(e.id)!==lid)});delete m[lid];changed=true;continue}
       const ls=sig(loc),rs=rsig(r);
       if(ls!==ent.s){await sb("/rest/v1/user_expenses?id=eq."+ent.u,{method:"PATCH",body:toRow(loc)});ent.s=ls}
       else if(rs!==ent.s){tx(()=>{const e=d.expenses.find(e=>String(e.id)===lid);e.title=r.title;e.cat=CATS.includes(r.cat)?r.cat:"أخرى";e.amount=Number(r.amount);e.currency=r.currency;e.date=r.spent_on});ent.s=rs;changed=true}
