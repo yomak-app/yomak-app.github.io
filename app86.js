@@ -12,7 +12,7 @@ const R2=x=>Math.round((Number(x)||0)*100)/100;
 const F=x=>R2(x).toLocaleString("en",{maximumFractionDigits:2});
 const today=()=>new Date().toLocaleDateString("en-CA");
 const nid=()=>"o"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-function load(){try{const x=JSON.parse(localStorage.getItem(LS)||"null");if(x&&x.e)return x}catch(e){}return{e:[],rules:{},open:{},closes:[],del:[],debts:[],cur:["SAR","EGP"],ts:0}}
+function load(){try{const x=JSON.parse(localStorage.getItem(LS)||"null");if(x&&x.e){if(!x.rules||typeof x.rules!=="object")x.rules={};if(!x.open||typeof x.open!=="object")x.open={};["closes","del","debts"].forEach(k=>{if(!Array.isArray(x[k]))x[k]=[]});if(!Array.isArray(x.cur))x.cur=["SAR","EGP"];return x}}catch(e){}return{e:[],rules:{},open:{},closes:[],del:[],debts:[],cur:["SAR","EGP"],ts:0}}
 let L=load();
 function save(){L.ts=Date.now();try{localStorage.setItem(LS,JSON.stringify(L))}catch(e){}schedule()}
 const T={tab:"sum",day:today(),month:today().slice(0,7),form:{t:"transfer",c:"SAR"},mode:localStorage.getItem(MODE)||"personal"};
