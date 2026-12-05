@@ -55,10 +55,10 @@ window.ykDedupeExp=function(){
       if(u&&u!==last){
         last=u;
         const go=()=>{try{document.dispatchEvent(new Event("visibilitychange"))}catch(x){}try{if(typeof xSync==="function")xSync()}catch(x){}};
-        setTimeout(go,400);
-        setTimeout(()=>{try{render()}catch(x){}},3500);
-        setTimeout(()=>{go();},4500);
-        setTimeout(()=>{try{render()}catch(x){}},9000);
+        const sig=()=>{let n=0;try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);n+=k.length+(localStorage.getItem(k)||"").length}}catch(x){}return n};
+        const s0=sig();let s1=s0;
+        const redraw=()=>{try{const s=sig();if(s!==s1){s1=s;if(!document.hidden&&!document.activeElement.matches("input,textarea"))render()}}catch(x){}};
+        setTimeout(go,400);setTimeout(redraw,3500);setTimeout(go,4500);setTimeout(redraw,9000);
       }else if(!u)last="";
     }catch(x){}
     return r;
