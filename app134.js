@@ -43,3 +43,24 @@ window.ykDedupeExp=function(){
     try{render()}catch(e){}
   }catch(e){msg("حصل خطأ، ما اتغيرش حاجة")}
 };
+/* v176: a new sign-in (or a switch of account) pulls everything at once and redraws, so data shows on the first open without refresh or sign-out. Reuses the existing resume handlers of every sync module. */
+(function(){
+  if(window.__ykLoginSync||typeof setCs!=="function")return;window.__ykLoginSync=1;
+  const orig=setCs;let last="";
+  try{last=((typeof cs==="function"&&cs())||{}).uid||""}catch(e){}
+  window.setCs=setCs=function(e){
+    const r=orig.apply(this,arguments);
+    try{
+      const u=(e&&e.uid)||"";
+      if(u&&u!==last){
+        last=u;
+        const go=()=>{try{document.dispatchEvent(new Event("visibilitychange"))}catch(x){}try{if(typeof xSync==="function")xSync()}catch(x){}};
+        setTimeout(go,400);
+        setTimeout(()=>{try{render()}catch(x){}},3500);
+        setTimeout(()=>{go();},4500);
+        setTimeout(()=>{try{render()}catch(x){}},9000);
+      }else if(!u)last="";
+    }catch(x){}
+    return r;
+  };
+})();
