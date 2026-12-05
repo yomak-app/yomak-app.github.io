@@ -27,3 +27,19 @@
     return orig.apply(this,arguments);
   };
 })();
+/* Opt-in cleanup of identical expense copies on this device. Preview first, local copy kept, user confirms. Nothing runs on its own. */
+window.ykDedupeExp=function(){
+  try{
+    const key=e=>[e.title,e.cat,Number(e.amount),e.currency,e.date].join("|");
+    const g=new Map();d.expenses.forEach(e=>{const k=key(e);{if(!g.has(k))g.set(k,[]);g.get(k).push(e)}});
+    let extra=0,groups=0;g.forEach(a=>{if(a.length>1){extra+=a.length-1;groups++}});
+    if(!extra)return msg("مفيش مصروفات متطابقة");
+    if(!confirm("في "+extra+" نسخة زيادة من "+groups+" مصروف متطابق تماماً (نفس العنوان والمبلغ والتاريخ).\nهتتساب نسخة واحدة من كل مصروف، ونسخة احتياطية بتتحفظ على جهازك.\nنكمل؟"))return;
+    try{localStorage.setItem("yomak_exp_before_dedupe",JSON.stringify({t:Date.now(),exp:d.expenses}))}catch(e){return msg("تعذر حفظ نسخة احتياطية، ما اتغيرش حاجة")}
+    const drop=new Set();g.forEach(a=>{for(let i=1;i<a.length;i++)drop.add(a[i].id)});
+    tx(()=>{d.expenses=d.expenses.filter(e=>!drop.has(e.id))});
+    try{const F=ykFin.get();drop.forEach(id=>F.del.push("out"+id));ykFin.touch()}catch(e){}
+    msg("تم. اتساب نسخة واحدة من كل مصروف");
+    try{render()}catch(e){}
+  }catch(e){msg("حصل خطأ، ما اتغيرش حاجة")}
+};

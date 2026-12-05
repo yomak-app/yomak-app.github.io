@@ -64,7 +64,7 @@ window.expenses=function(){
    '<input class="input" type="search" placeholder="🔎 ابحث بالاسم أو الفئة" value="'+esc(S.q)+'" oninput="fnQ(this.value)" aria-label="بحث">'+
    '<div class="fn-chips"><button class="fn-c'+(S.type==="all"?" on":"")+'" onclick="fnT(\'all\')">الكل</button><button class="fn-c'+(S.type==="out"?" on":"")+'" onclick="fnT(\'out\')">مصروف</button><button class="fn-c'+(S.type==="in"?" on":"")+'" onclick="fnT(\'in\')">دخل</button></div>'+
    '<div class="fn-chips"><button class="fn-c'+(S.cat==="all"?" on":"")+'" onclick="fnC(\'all\')">كل الفئات</button>'+chips(S.cat,"fnC")+'</div><div id="fnList">'+txList()+'</div></div>'+
-  '<div class="fn-foot"><button class="secondary" onclick="budgetModal()">🎯 ميزانية الشهر</button><button class="secondary" onclick="fnCsv()">⬇ ملف Excel (CSV)</button><button class="secondary" onclick="expPdf()">📄 تقرير PDF</button></div>'+
+  '<div class="fn-foot"><button class="secondary" onclick="budgetModal()">🎯 ميزانية الشهر</button><button class="secondary" onclick="fnCsv()">⬇ ملف Excel (CSV)</button><button class="secondary" onclick="expPdf()">📄 تقرير PDF</button><button class="secondary" onclick="ykDedupeExp()">🧹 دمج المصروفات المتطابقة</button></div>'+
   '<p class="muted" style="font-size:12px;text-align:center">بيانات الدخل والميزانيات والمتكرر محفوظة على جهازك.</p></div>'};
 const R=()=>{try{render()}catch(e){}};
 const _rd=window.render;window.render=function(){const r=_rd.apply(this,arguments);if(current==="expenses")document.body.classList.add("comm");return r};
