@@ -132,31 +132,37 @@ async function xSync(){
     (rem||[]).forEach(r=>rm[r.id]=r);
     const m=ldMap(),seen=new Set();
     /* v172: a mass disappearance (2+ and over half of what this device knew) is a wipe or reset, not a deliberate delete: never push it to the server, pull the server copy back instead */
-    const lostN=Object.keys(m).filter(k=>d.expenses.find(e=>String(e.id)===k)&&!rm[m[k].u]).length,lostMass=lostN>=2&&lostN>Object.keys(m).length*0.5;
-    const gone=Object.keys(m).filter(k=>!d.expenses.find(e=>String(e.id)===k)),mass=gone.length>=2&&gone.length>Object.keys(m).length*0.5;
+    const byId=new Map();d.expenses.forEach(e=>byId.set(String(e.id),e));const dropIds=new Set(),upd=[];
+    const lostN=Object.keys(m).filter(k=>byId.has(k)&&!rm[m[k].u]).length,lostMass=lostN>=2&&lostN>Object.keys(m).length*0.5;
+    const gone=Object.keys(m).filter(k=>!byId.has(k)),mass=gone.length>=2&&gone.length>Object.keys(m).length*0.5;
     for(const lid of Object.keys(m)){
-      const ent=m[lid],loc=d.expenses.find(e=>String(e.id)===lid),r=rm[ent.u];
+      const ent=m[lid],loc=byId.get(lid),r=rm[ent.u];
       if(!loc){if(mass){delete m[lid];continue}if(r)await sb("/rest/v1/user_expenses?id=eq."+ent.u,{method:"DELETE"});delete m[lid];continue}
       seen.add(String(loc.id));
-      if(!r){if(lostMass){delete m[lid];continue}tx(()=>{d.expenses=d.expenses.filter(e=>String(e.id)!==lid)});delete m[lid];changed=true;continue}
+      if(!r){if(lostMass){delete m[lid];continue}dropIds.add(lid);delete m[lid];changed=true;continue}
       const ls=sig(loc),rs=rsig(r);
       if(ls!==ent.s){await sb("/rest/v1/user_expenses?id=eq."+ent.u,{method:"PATCH",body:toRow(loc)});ent.s=ls}
-      else if(rs!==ent.s){tx(()=>{const e=d.expenses.find(e=>String(e.id)===lid);e.title=r.title;e.cat=CATS.includes(r.cat)?r.cat:"أخرى";e.amount=Number(r.amount);e.currency=r.currency;e.date=r.spent_on});ent.s=rs;changed=true}
+      else if(rs!==ent.s){upd.push([loc,r]);ent.s=rs;changed=true}
     }
+    if(dropIds.size||upd.length)tx(()=>{if(dropIds.size)d.expenses=d.expenses.filter(e=>!dropIds.has(String(e.id)));upd.forEach(([e,r])=>{e.title=r.title;e.cat=CATS.includes(r.cat)?r.cat:"أخرى";e.amount=Number(r.amount);e.currency=r.currency;e.date=r.spent_on})});
     const known=new Set(Object.values(m).map(x=>x.u));
+    const adds=[],used=new Set([...demo,...d.expenses,...d.added].map(e=>e.id));let nid_=Date.now();
     for(const r of (rem||[])){
       if(known.has(r.id))continue;
-      const id=newId();
-      tx(()=>{d.expenses.push({id,title:r.title,cat:CATS.includes(r.cat)?r.cat:"أخرى",amount:Number(r.amount),currency:r.currency,date:r.spent_on})});
+      while(used.has(nid_))nid_++;const id=nid_;used.add(id);
+      adds.push({id,title:r.title,cat:CATS.includes(r.cat)?r.cat:"أخرى",amount:Number(r.amount),currency:r.currency,date:r.spent_on});
       m[id]={u:r.id,s:rsig(r)};changed=true;
     }
+    if(adds.length)tx(()=>{adds.forEach(a=>d.expenses.push(a))});
     const mapped=new Set(Object.keys(m));
-    for(const e of d.expenses.slice()){
-      if(mapped.has(String(e.id)))continue;
-      const u=crypto.randomUUID();
-      await ensureProfile();
-      await sb("/rest/v1/user_expenses",{method:"POST",body:{id:u,...toRow(e)}});
-      m[e.id]={u,s:sig(e)};
+    const todo=d.expenses.filter(e=>!mapped.has(String(e.id)));
+    if(todo.length)await ensureProfile();
+    for(let i=0;i<todo.length;i+=200){
+      const part=todo.slice(i,i+200).map(e=>({e,u:crypto.randomUUID()}));
+      await sb("/rest/v1/user_expenses",{method:"POST",prefer:"return=minimal",body:part.map(x=>({id:x.u,...toRow(x.e)}))});
+      part.forEach(x=>{m[x.e.id]={u:x.u,s:sig(x.e)}});
+      if(i&&i%1000===0)svMap(m);
+      await new Promise(r=>setTimeout(r,0));
     }
     svMap(m);
     // budgets
