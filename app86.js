@@ -21,6 +21,7 @@ function rule(c,t){return L.rules[c+"|"+t]||null}
 /* v157: official bank transfer fees, computed at display time (saved rows never rewritten). Each Saudi bank below publishes, in its own official fee schedule, the same domestic transfer fee: <=2,500 SAR: 0.5 ; 2,500-20,000 SAR: 1 ; before 15% VAT. Above 20,000 depends on branch/online and timing: not auto. Sources (all read 3/12/2026): Al Rajhi alrajhibank.com.sa fees page (from 20/2/2026); SNB alahli.com banking-fees-and-charges-06-may-26.pdf; Riyad riyadbank.com retail-banking-service PDF; Alinma alinma.com fees update (from 20/2/2026); Albilad bankalbilad.com.sa tariff guide 2026; SAB schedule-of-bank-charges-as-of-22Feb26.pdf (electronic channel); BSF bsf.sa BankFees-Charges.pdf (online); ANB tariff leaflet (from 18/2/2026, instant local transfer); STC Bank stcbank.com.sa/product-and-service-fees; QNB KSA qnb.com tariff. InstaPay (Egypt): instapay.eg, 0.1% min 0.5 max 20 EGP (from 1/4/2025). */
 const SAR_BANKS=["الراجحي","الأهلي SNB","الرياض","الإنماء","البلاد","ساب","الفرنسي","العربي","STC Bank","QNB"];
 function bankFee(e){if(e.t!=="transfer"||!(e.a>0))return 0;
+  if(e.c==="SAR"&&SAR_BANKS.indexOf(e.bk)>=0&&e.tb&&e.tb!==e.bk)return e.a<=2500?0.575:e.a<=20000?1.15:0;
   /* v187: no automatic SAR transfer fee. Internal Al Rajhi transfers show no fee line on the bank statement; a fee counts only if entered (فاضي = صفر، أو الخصم الفعلي، أو قاعدة) */
   if(e.c==="EGP"&&e.bk==="إنستاباي")return R2(Math.min(20,Math.max(0.5,e.a*0.001)));
   return 0}
@@ -76,7 +77,7 @@ window.ykLTab=function(t){T.tab=t;rr()};
 const curOpts=(sel)=>currencies().map(c=>'<option value="'+E(c)+'"'+(c===sel?" selected":"")+'>'+E(c)+(CN[c]?" - "+CN[c]:"")+'</option>').join("");
 function entryRow(e){const c=costOf(e);const net=netOf(e);
   let line=e.t==="service"?"دخل "+F(e.a):e.t==="expense"?"مصروف "+F(e.a):e.t==="adjust"?"تسوية "+F(e.a):"المبلغ "+F(e.a)+" · عمولتك "+F(e.f||0)+" · خصم "+F(c);
-  return '<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+E(TY[e.t])+(e.bk?' · '+E(e.bk):'')+(e.w?' · '+E(e.w):'')+' · '+E(e.c)+'</b><span style="display:flex;gap:6px"><button class="chip" aria-label="تعديل" onclick="ykLEdit(\''+e.id+'\')">✏️ تعديل</button><button class="chip" aria-label="حذف" onclick="ykLDel(\''+e.id+'\')">🗑</button></span></div><div class="muted" style="font-size:13px">'+E(line)+'</div><div style="font-size:13px">'+(e.t==="adjust"?'':'الصافي: <b>'+F(net)+'</b>')+(e.n?' · '+E(e.n):'')+'</div></div>'}
+  return '<div class="card" style="margin:6px 0"><div style="display:flex;justify-content:space-between;gap:8px"><b>'+E(TY[e.t])+(e.bk?' · '+E(e.bk):'')+(e.tb?' ← إلى '+E(e.tb):'')+(e.w?' · '+E(e.w):'')+' · '+E(e.c)+'</b><span style="display:flex;gap:6px"><button class="chip" aria-label="تعديل" onclick="ykLEdit(\''+e.id+'\')">✏️ تعديل</button><button class="chip" aria-label="حذف" onclick="ykLDel(\''+e.id+'\')">🗑</button></span></div><div class="muted" style="font-size:13px">'+E(line)+'</div><div style="font-size:13px">'+(e.t==="adjust"?'':'الصافي: <b>'+F(net)+'</b>')+(e.n?' · '+E(e.n):'')+'</div></div>'}
 function sumCards(list,title){
   const by={};list.forEach(e=>{(by[e.c]=by[e.c]||[]).push(e)});
   const cs_=Object.keys(by);if(!cs_.length)return '<p class="muted">مفيش عمليات.</p>';
@@ -85,7 +86,7 @@ function form(){const f=T.form;const isOp=OPS.indexOf(f.t)>=0;
   return '<div class="card"><b>➕ عملية جديدة</b><div class="chips" style="margin:8px 0">'+Object.keys(TY).map(t=>'<button class="chip'+(f.t===t?" on":"")+'" onclick="ykLType(\''+t+'\')">'+TY[t]+'</button>').join("")+'</div>'+
   '<select class="input" id="lC" onchange="ykLPrev()">'+curOpts(f.c)+'</select>'+
   '<input class="input" id="lA" inputmode="decimal" placeholder="'+(f.t==="service"?"دخل الخدمة":f.t==="expense"?"قيمة المصروف":f.t==="adjust"?"المبلغ (سالب لو نقص)":"مبلغ العملية (مثلا 1000)")+'" oninput="ykLPrev()">'+
-  (OPS.indexOf(f.t)>=0&&f.t!=="service"?'<select class="input" id="lB"><option value="">الحساب البنكي المستخدم (اختر البنك)</option>'+BANKS.map(b=>'<option'+(b===(localStorage.getItem("yk_lastbank")||"")?" selected":"")+'>'+E(b)+'</option>').join("")+'</select>':'')+(f.t==="transfer"||f.t==="deposit"||f.t==="withdraw"?'<input class="input" id="lF" inputmode="decimal" placeholder="عمولتك اللي أخدتها من العميل (مثلا 10)" oninput="ykLPrev()"><input class="input" id="lP" inputmode="decimal" placeholder="الخصم الفعلي اللي البنك خصمه (فاضي = تلقائي من القواعد)" oninput="ykLPrev()"><input class="input" id="lW" maxlength="60" placeholder="لمين / من مين (اختياري)">':'')+
+  (OPS.indexOf(f.t)>=0&&f.t!=="service"?'<select class="input" id="lB"><option value="">الحساب البنكي المستخدم (اختر البنك)</option>'+BANKS.map(b=>'<option'+(b===(localStorage.getItem("yk_lastbank")||"")?" selected":"")+'>'+E(b)+'</option>').join("")+'</select>':'')+(f.t==="transfer"?'<select class="input" id="lTB" onchange="ykLPrev()"><option value="">التحويل لنفس البنك (بدون رسوم)</option>'+BANKS.map(b=>'<option>'+E(b)+'</option>').join("")+'</select>':'')+(f.t==="transfer"||f.t==="deposit"||f.t==="withdraw"?'<input class="input" id="lF" inputmode="decimal" placeholder="عمولتك اللي أخدتها من العميل (مثلا 10)" oninput="ykLPrev()"><input class="input" id="lP" inputmode="decimal" placeholder="الخصم الفعلي اللي البنك خصمه (فاضي = تلقائي من القواعد)" oninput="ykLPrev()"><input class="input" id="lW" maxlength="60" placeholder="لمين / من مين (اختياري)">':'')+
   (f.t==="service"?'<input class="input" id="lP" inputmode="decimal" placeholder="تكلفة الخدمة عليك (اختياري)" oninput="ykLPrev()">':'')+
   '<input class="input" id="lN" maxlength="80" placeholder="ملاحظة (اختياري)"><div id="lPrev" class="muted" style="margin:4px 0"></div><button class="primary" style="width:100%" onclick="ykLSave()">حفظ</button></div>'}
 function tabToday(){const day=T.day;const list=L.e.filter(e=>e.d===day).sort((a,b)=>(b.u||0)-(a.u||0));
@@ -93,7 +94,7 @@ function tabToday(){const day=T.day;const list=L.e.filter(e=>e.d===day).sort((a,
 window.ykLDay=function(v){if(v){T.day=v;rr()}};
 window.ykLType=function(t){T.form={t:t,c:(document.getElementById("lC")||{}).value||T.form.c};rr()};
 function readForm(){const g=id=>{const x=document.getElementById(id);return x?x.value.trim():""};const num=s=>{const n=parseFloat(String(s).replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d)).replace(",","."));return isFinite(n)?n:null};
-  const a=num(g("lA"));const f=num(g("lF"));const p=g("lP")===""?null:num(g("lP"));return{id:nid(),d:T.day,c:g("lC")||T.form.c,t:T.form.t,a:a,f:f||0,p:p,n:g("lN"),w:g("lW"),bk:g("lB"),u:Date.now()}}
+  const a=num(g("lA"));const f=num(g("lF"));const p=g("lP")===""?null:num(g("lP"));return{id:nid(),d:T.day,c:g("lC")||T.form.c,t:T.form.t,a:a,f:f||0,p:p,n:g("lN"),w:g("lW"),bk:g("lB"),tb:T.form.t==="transfer"?g("lTB"):"",u:Date.now()}}
 window.ykLPrev=function(){const e=readForm();const el_=document.getElementById("lPrev");if(!el_)return;if(e.a==null){el_.textContent="";return}
   const c=costOf(e),inc=incomeOf(e);el_.textContent=OPS.indexOf(e.t)>=0?"الخصم المتوقع "+F(c)+" · صافي ربح العملية "+F(inc-c)+" "+e.c:e.t==="expense"?"هيتخصم من الربح "+F(e.a):""};
 window.ykLSave=function(){const e=readForm();if(e.a==null||(e.t!=="adjust"&&e.a<=0))return msg("اكتب المبلغ");if(e.t==="adjust"&&e.a===0)return msg("اكتب المبلغ");
@@ -105,7 +106,7 @@ window.ykLEdit=function(id){const e=L.e.find(x=>x.id===id);if(!e)return;const is
   '<label class="lbl">العملة</label><select class="input" id="eC">'+curOpts(e.c)+'</select>'+
   '<label class="lbl">'+(e.t==="service"?"دخل الخدمة":e.t==="expense"?"قيمة المصروف":e.t==="adjust"?"المبلغ (سالب لو نقص)":"مبلغ العملية")+'</label><input class="input" id="eA" inputmode="decimal" value="'+v(e.a)+'">'+
   (hasBk?'<label class="lbl">البنك</label><select class="input" id="eB"><option value="">بدون بنك</option>'+BANKS.map(b=>'<option'+(b===e.bk?" selected":"")+'>'+E(b)+'</option>').join("")+(e.bk&&BANKS.indexOf(e.bk)<0?'<option selected>'+E(e.bk)+'</option>':'')+'</select>':'')+
-  (isOp?'<label class="lbl">عمولتك</label><input class="input" id="eF" inputmode="decimal" value="'+v(e.f||0)+'"><label class="lbl">الخصم الفعلي (فاضي = تلقائي)</label><input class="input" id="eP" inputmode="decimal" value="'+v(e.p)+'"><label class="lbl">لمين / من مين</label><input class="input" id="eW" maxlength="60" value="'+v(e.w)+'">':'')+
+  (e.t==="transfer"?'<label class="lbl">محوّل إلى بنك (فاضي = نفس البنك بدون رسوم)</label><select class="input" id="eTB"><option value="">نفس البنك (بدون رسوم)</option>'+BANKS.map(b=>'<option'+(b===e.tb?" selected":"")+'>'+E(b)+'</option>').join("")+'</select>':'')+(isOp?'<label class="lbl">عمولتك</label><input class="input" id="eF" inputmode="decimal" value="'+v(e.f||0)+'"><label class="lbl">الخصم الفعلي (فاضي = تلقائي)</label><input class="input" id="eP" inputmode="decimal" value="'+v(e.p)+'"><label class="lbl">لمين / من مين</label><input class="input" id="eW" maxlength="60" value="'+v(e.w)+'">':'')+
   (e.t==="service"?'<label class="lbl">تكلفة الخدمة عليك (اختياري)</label><input class="input" id="eP" inputmode="decimal" value="'+v(e.p)+'">':'')+
   '<label class="lbl">ملاحظة</label><input class="input" id="eN" maxlength="80" value="'+v(e.n)+'"><button class="primary" style="width:100%;margin-top:8px" onclick="ykLEditGo(\''+id+'\')">حفظ التعديل</button>')};
 window.ykLEditGo=function(id){const e=L.e.find(x=>x.id===id);if(!e)return;const g=k=>{const x=document.getElementById(k);return x?x.value.trim():null};
@@ -114,6 +115,7 @@ window.ykLEditGo=function(id){const e=L.e.find(x=>x.id===id);if(!e)return;const 
   const d=g("eD");if(!d)return msg("اكتب التاريخ");
   e.d=d;e.c=g("eC")||e.c;e.a=a;e.n=g("eN")||"";
   if(g("eB")!==null)e.bk=g("eB");
+  if(g("eTB")!==null)e.tb=g("eTB");
   if(g("eF")!==null)e.f=num(g("eF"))||0;
   if(g("eP")!==null)e.p=g("eP")===""?null:num(g("eP"));
   if(g("eW")!==null)e.w=g("eW");
