@@ -1,6 +1,6 @@
 /* Version badge + "new version" banner + force update (clears caches, unregisters the service worker, reloads). Bump BUILD and version.json together on each release. */
 (function(){
-const BUILD="181";window.YOMAK_BUILD=BUILD;
+const BUILD="182";window.YOMAK_BUILD=BUILD;
 const css=document.createElement("style");
 css.textContent='#vbadge{z-index:99999!important;position:fixed;left:6px;bottom:calc(env(safe-area-inset-bottom) + 66px);z-index:9990;background:#0009;color:#fff;font-size:11px;padding:3px 8px;border-radius:12px;direction:ltr;opacity:.65}#vban{position:fixed;left:8px;right:8px;top:max(8px,env(safe-area-inset-top));z-index:99999;background:#155b50;color:#fff;border-radius:14px;padding:12px;display:flex;gap:10px;align-items:center;justify-content:space-between;box-shadow:0 6px 24px #0006}#vban button{border:0;border-radius:10px;background:#f2a54a;color:#222;font-weight:800;padding:9px 14px}';
 document.head.appendChild(css);
@@ -33,11 +33,13 @@ async function check(resume){
     const nv=parseInt(j&&j.v,10),cur=parseInt(BUILD,10);
     if(!(nv>cur))return;
     pending=nv;
-    if(document.hidden)apply(false)
+    if(document.hidden)apply(false);
+    else if(Date.now()-quietFrom<5000&&Date.now()-idleT>Date.now()-quietFrom)apply(true)
     }catch(e){}}
-setTimeout(check,800);setInterval(check,120000);
-document.addEventListener("visibilitychange",()=>{if(document.hidden){if(pending)apply(false)}else check(true)});
+let quietFrom=Date.now();
+setTimeout(check,150);setInterval(check,120000);
+document.addEventListener("visibilitychange",()=>{if(document.hidden){if(pending)apply(false)}else{quietFrom=Date.now();check(true)}});
 window.addEventListener("online",check);
-let idleT=0;["pointerdown","keydown","scroll","touchstart"].forEach(ev=>document.addEventListener(ev,()=>{idleT=Date.now()},{passive:true,capture:true}));
+var idleT=0;["pointerdown","keydown","scroll","touchstart"].forEach(ev=>document.addEventListener(ev,()=>{idleT=Date.now()},{passive:true,capture:true}));
 /* v177: never reload while the screen is visible; the update is applied only when the app goes to the background (invisible), so the next open is already new. */
 })();
