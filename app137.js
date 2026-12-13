@@ -31,6 +31,8 @@ window.stDraw=function(){
       try{await loadPeople(ids)}catch(e){}
       openModal('<button class="close" aria-label="إغلاق" onclick="closeModal()">×</button><h3>👁 المشاهدون</h3>'+
         ids.map(id=>{const p=cl.pp[id]||{};return '<div class="person"><span style="display:inline-block">'+avHtml(p,36)+'</span><span class="pb"><b>'+esc(p.name||"مستخدم")+'</b></span></div>'}).join(""));
+      /* the full-screen viewer sits at z-index 10000, above .modal (6): lift the sheet while it is open */
+      const m=el("modal");if(m){m.style.zIndex="10001";const cm=window.closeModal;window.closeModal=function(){window.closeModal=cm;m.style.zIndex="";return cm.apply(this,arguments)}}
     };
   }catch(e){}
 };
