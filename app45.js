@@ -5,9 +5,22 @@
 const HOSTPI=/^yomak-(pi|social)\./i.test(location.hostname)||/[?&]edition=pi\b/.test(location.search);
 window.YOMAK_PI=HOSTPI;
 if(!window.YOMAK_PI){
-  /* Public edition: no Pi sign-in button. */
+  /* Public edition: no Pi sign-in control and no Pi mention anywhere. */
   const ob=window.oauthBtns;
   window.oauthBtns=function(){return ob().replace(/<button[^>]*piLogin\(\)[^>]*>[^<]*<\/button>/,"").replace(/<button[^>]*Pi Network[^>]*>[^<]*<\/button>/,"")};
+  /* The gate is painted by an earlier script before this file runs, so strip the Pi control from
+     what is already on screen, and from anything that repaints it. */
+  try{
+    function noPiGate(){
+      const t=el("gate");if(!t)return;
+      Array.from(t.querySelectorAll("button")).forEach(function(b){
+        const oc=b.getAttribute("onclick")||"";
+        if(oc.indexOf("piLogin")>=0||/Pi Network/.test(oc)||/Pi Network/.test(b.textContent))b.remove();
+      });
+    }
+    noPiGate();
+    (function(){const t=el("gate");if(t)new MutationObserver(noPiGate).observe(t,{childList:!0,subtree:!0})})();
+  }catch(e){}
   return;
 }
 document.documentElement.classList.add("pimode");
@@ -31,13 +44,17 @@ window.gateMode=function(){
 function piGate(){
   const t=el("gate");if(!t)return;
   if(t.querySelector('button[onclick="piLogin()"]'))return;
+  /* Replace the public signup gate, or an empty gate, and nothing else. */
+  if(t.innerText.trim()&&!t.querySelector('input[type=password],button[onclick^="oauthStart"]'))return;
   window.gateMode();
 }
-piGate();
-(function(){
-  const t=el("gate");if(!t)return;
-  new MutationObserver(piGate).observe(t,{childList:!0,subtree:!0});
-})();
+try{
+  piGate();
+  (function(){
+    const t=el("gate");if(!t)return;
+    new MutationObserver(piGate).observe(t,{childList:!0,subtree:!0});
+  })();
+}catch(e){}
 
 /* Pi mode asks for no phone number, website or email in forms. */
 const HID=["sPhone","mPhone","jbPh","rgP","rqP","pgPhone","pgWeb","pgMail","sWa","mWa","rgW","jbCPh"];
