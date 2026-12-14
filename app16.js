@@ -29,12 +29,31 @@
     var a=el("app");a&&!a.classList.contains("hide")&&go("chat");
     msg("أهلًا "+name);
   }
+  // While the Pi handshake is pending the button shows a busy state, so a bridge that never
+  // answers cannot look like a dead button.
+  var piBusy=false;
+  function piState(on){
+    var b=document.querySelector('.oauth button[onclick="piLogin()"]');
+    if(!b)return;
+    if(on){b.setAttribute("data-pi-label",b.textContent);b.disabled=true;b.textContent="جاري الدخول…"}
+    else{b.disabled=false;var t=b.getAttribute("data-pi-label");if(t){b.textContent=t;b.removeAttribute("data-pi-label")}}
+  }
+  // Reject instead of waiting forever: Pi.authenticate sends its consent request with no timeout,
+  // so a host that does not answer leaves the promise pending for good.
+  function piTimeout(p,ms){
+    return Promise.race([p,new Promise(function(ok,no){
+      var id=setTimeout(function(){var e=new Error("pi_timeout");e.piTimeout=true;no(e)},ms);
+      p.then(function(){clearTimeout(id)},function(){clearTimeout(id)})})])
+  }
   window.piLogin=async function(){
+    if(piBusy)return;
     try{
       if(inPi()){
+        piBusy=true;piState(true);msg("جاري الدخول بحساب Pi…");
         await loadSdk();
         await Pi.init({version:"2.0",sandbox:PI_SANDBOX});
-        var r=await Pi.authenticate(["username"],function(){});
+        var r=await piTimeout(Pi.authenticate(["username"],function(){}),20000);
+        piBusy=false;piState(false);
         return await finish(r.accessToken);
       }
       if(PI_CLIENT_ID){
@@ -47,7 +66,12 @@
         location.href=u.toString();return;
       }
       msg("افتح يومك من متصفح Pi (Pi Browser) للدخول بحساب Pi");
-    }catch(e){msg(("تعذر الدخول بـ Pi: "+((e&&e.message)||e)).slice(0,90))}
+    }catch(e){
+      piBusy=false;piState(false);
+      if(e&&e.piTimeout)msg("متصفح Pi مجابش رد خلال ٢٠ ثانية — التطبيق محتاج يتوثّق في بوابة Pi");
+      else if(e&&e.message==="sdk")msg("مكتبة Pi مش اتحمّلت — اتأكد من الإنترنت وجرب تاني");
+      else msg(("تعذر الدخول بـ Pi: "+((e&&e.message)||e)).slice(0,90))
+    }
   };
   // Return from the Pi Sign-in redirect (pi-callback.html stores the token for us).
   async function piReturn(){
