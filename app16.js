@@ -84,5 +84,7 @@
   if(typeof o==="function")window.oauthBtns=function(){
     return o().replace(/onclick="msg\('Pi Network[^"]*"[^>]*>[^<]*/,'onclick="piLogin()">🟣 المتابعة بحساب Pi');
   };
+  // Load the Pi SDK once at startup where it is used, so a tap does not wait on a 1.1 MB download.
+  if(inPi())loadSdk().catch(function(){});
   setTimeout(piReturn,600);
 })();
