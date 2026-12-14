@@ -26,6 +26,18 @@ window.gateMode=function(){
   const t=el("gate");if(!t)return;
   t.innerHTML='<div class="gbox"><div class="onbrand">يومك <small>YOMAK</small></div><h1>أهلًا بيك</h1><p class="muted">سجّل دخولك بحساب Pi وابدأ.</p>'+piBtn+'</div>';
 };
+/* The gate is painted by an earlier script before this file runs, so a fresh Pi-mode load used to
+   land on the public signup screen. Paint ours now, and again whenever the gate is repainted. */
+function piGate(){
+  const t=el("gate");if(!t)return;
+  if(t.querySelector('button[onclick="piLogin()"]'))return;
+  window.gateMode();
+}
+piGate();
+(function(){
+  const t=el("gate");if(!t)return;
+  new MutationObserver(piGate).observe(t,{childList:!0,subtree:!0});
+})();
 
 /* Pi mode asks for no phone number, website or email in forms. */
 const HID=["sPhone","mPhone","jbPh","rgP","rqP","pgPhone","pgWeb","pgMail","sWa","mWa","rgW","jbCPh"];
