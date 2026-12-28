@@ -150,6 +150,8 @@ function statsFor(L,ym){
       service:sum(function(e){return e.t==='service'}),
       settle:sum(function(e){return e.t==='settle'}),
       openBal:open?Number(open.bal)||0:null, openDate:open?open.d:null,
+      preN:(!ym&&open)?all.filter(function(e){return e.c===c&&e.d<open.d&&e.t!=='settle'}).length:0,
+      preV:(!ym&&open)?R2(all.filter(function(e){return e.c===c&&e.d<open.d&&e.t!=='settle'}).reduce(function(q,e){return q+netOf(e,rules)},0)):0,
       balance:balanceOf(L,c,upto)});
   });
   return out;
@@ -266,7 +268,7 @@ function summaryTab(){
         (Math.abs(r.adj)>0.004?krow('± تسويات',sg(r.adj)):'')+
         (Math.abs(r.st)>0.004?krow('± سداد ديون (اللي اتسدد فعلاً)',sg(r.st)):'')+
         krow('① الكاش الفعلي في المكتب دلوقتي',F(b)+' '+esc(c),b<0?'#b3261e':'#0f7a63',1)+
-        (r.xn?'<div class="warn" style="margin:6px 0">تنبيه: '+r.xn+' عملية في الدفتر تاريخها قبل '+esc(r.od)+' (يوم رصيد البداية) فمش داخلة في الكاش، صافيها '+F(r.xv)+'. رصيد البداية هو كاش أول يوم التاريخ ده، والعمليات من نفس اليوم وبعده بتتحسب.</div>':'')+
+        (r.xn?'<div class="warn" style="margin:6px 0">تنبيه: '+r.xn+(r.xn>1?' عمليات':' عملية')+' في الدفتر تاريخها قبل '+esc(r.od)+' (يوم رصيد البداية) فمش داخلة في الكاش، صافيها '+F(r.xv)+'. رصيد البداية هو كاش أول يوم التاريخ ده، والعمليات من نفس اليوم وبعده بتتحسب.</div>':'')+
         (Math.abs(r.calc-b)>0.01?'<div class="warn" style="margin:6px 0">تنبيه: الحساب من الأرقام فوق ('+F(r.calc)+') مختلف عن الرصيد المحسوب، راجع التفاصيل.</div>':'')+
         krow('② ليا بره عند الناس (لسه ما وصلش)',F(d.recv)+' '+esc(c),'#0f7a63',1)+
         krow('عليا للناس (لسه ما اتسددش، مش متخصوم من الكاش)','− '+F(d.pay)+' '+esc(c),'#b3261e')+
@@ -309,7 +311,8 @@ function monthCard(){
         box('سداد واستلام ديون',F(s.settle))+
         box('رصيد البداية',s.openBal==null?'—':F(s.openBal),s.openDate?'من '+s.openDate:'')+
       '</div>'+
-      '<div style="margin-top:8px"><small class="muted">صافي بعد المصروفات (كل الفترة)</small><div class="big '+(s.net<0?'neg':'ok')+'">'+F(s.net)+' '+esc(s.c)+'</div></div>'+
+      '<div style="margin-top:8px"><small class="muted">صافي بعد المصروفات (كل العمليات)</small><div class="big '+(s.net<0?'neg':'ok')+'">'+F(s.net)+' '+esc(s.c)+'</div></div>'+
+      (s.preN?'<div class="muted" style="font-size:12px;margin-top:4px">ملحوظة: '+s.preN+' عملية قبل رصيد البداية ('+esc(s.openDate)+') صافيها '+F(s.preV)+' — مش داخلة في كاش المكتب ولا في تاب الملخص.</div>':''),
       '<div style="margin-top:6px"><small class="muted">الرصيد الكلي الحالي (رصيد البداية + كل الحركة)</small><div class="big '+(s.balance<0?'neg':'ok')+'">'+(s.balance==null?'—':F(s.balance))+' '+esc(s.c)+'</div></div>';
     } else {
       h+='<div class="grid4">'+
@@ -337,8 +340,8 @@ function formCard(){
     '<label class="lbl">التاريخ</label><input class="input" type="date" id="fD" value="'+esc(S.day)+'">'+
     '<div class="row2"><div><label class="lbl">العملة</label><select class="input" id="fC">'+curOpts(f.c)+'</select></div>'+
     '<div><label class="lbl">المبلغ</label><input class="input" id="fA" inputmode="decimal" placeholder="'+(f.t==='service'?'دخل الخدمة':f.t==='expense'?'قيمة المصروف':f.t==='settle'?'المبلغ':'مبلغ العملية')+'" oninput="ykPrev()"></div></div>';
-  if(hasBank)h+='<label class="lbl">البنك</label><select class="input" id="fB">'+bankOpts('','اختر البنك')+'</select>';
-  if(f.t==='transfer')h+='<label class="lbl">محوّل إلى بنك (فاضي = نفس البنك، بدون رسوم)</label><select class="input" id="fTB">'+bankOpts('','نفس البنك')+'</select>';
+  if(hasBank)h+='<label class="lbl">البنك</label><select class="input" id="fB" onchange="ykPrev()">'+bankOpts('','اختر البنك')+'</select>';
+  if(f.t==='transfer')h+='<label class="lbl">محوّل إلى بنك (فاضي = نفس البنك، بدون رسوم)</label><select class="input" id="fTB" onchange="ykPrev()">'+bankOpts('','نفس البنك')+'</select>';
   if(f.t==='transfer'||f.t==='withdraw'||f.t==='deposit'){
     h+='<div class="row2"><div><label class="lbl">عمولتك من العميل</label><input class="input" id="fF" inputmode="decimal" placeholder="0" oninput="ykPrev()"></div>'+
     '<div><label class="lbl">الخصم الفعلي (فاضي = تلقائي)</label><input class="input" id="fP" inputmode="decimal" placeholder="تلقائي" oninput="ykPrev()"></div></div>';
