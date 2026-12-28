@@ -50,6 +50,13 @@ input,select,textarea,button{font-family:inherit;font-size:15px}
 .lbl{display:block;font-size:12.5px;color:#6b8a86;margin:6px 0 3px;font-weight:600}
 .sep{border:0;border-top:1px solid #eef4f3;margin:12px 0}
 .foot{text-align:center;color:#8aa5a1;font-size:11.5px;margin-top:6px}
+.debtgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
+.dbx{border-radius:12px;padding:10px}
+.dbx.g{background:#eef7f3}
+.dbx.r{background:#fbf1ef}
+.krow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:6px 0;border-top:1px solid #eef2f1}
+.krow.big{padding:10px 0}
+.krow b{direction:ltr;text-align:left;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -106,21 +113,63 @@ function sumDay(list,rules){
   });
   r.profit=R2(r.inc-r.cost);r.net=R2(r.profit-r.exp);return r;
 }
-function monthStats(L,ym){
+function balanceOf(L,c,upto){
+  var o=(L.open||{})[c];
+  if(!o)return null;
+  var od=o.d||'0000-00-00', b=Number(o.bal)||0;
+  visible(L).forEach(function(e){
+    if(e.c===c&&e.d>=od&&e.d<=upto)b+=netOf(e,L.rules)+(e.t==='settle'?(Number(e.a)||0):0);
+  });
+  return R2(b);
+}
+/* ym = 'YYYY-MM' للشهر، أو null = كل الفترة من أول عملية */
+function statsFor(L,ym){
   var rules=L.rules||{};
-  var ops=visible(L).filter(function(e){return String(e.d||'').slice(0,7)===ym});
-  var byCur={};
-  ops.forEach(function(e){(byCur[e.c]=byCur[e.c]||[]).push(e)});
-  return Object.keys(byCur).map(function(c){
-    var list=byCur[c].slice().sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:(a.u||0)-(b.u||0)});
+  var all=visible(L);
+  var ops=ym?all.filter(function(e){return String(e.d||'').slice(0,7)===ym}):all.slice();
+  var curs={};
+  ops.forEach(function(e){curs[e.c]=1});
+  if(!ym){
+    Object.keys(L.open||{}).forEach(function(c){curs[c]=1});
+    (L.cur||[]).forEach(function(c){curs[c]=1});
+  }
+  var upto=today();
+  var out=[];
+  Object.keys(curs).forEach(function(c){
+    var list=ops.filter(function(e){return e.c===c}).sort(function(a,b){return a.d<b.d?-1:a.d>b.d?1:(a.u||0)-(b.u||0)});
+    var open=(L.open||{})[c]||null;
+    if(!list.length&&!open)return;
     var s=sumDay(list,rules);
     var sum=function(f){return R2(list.filter(f).reduce(function(a,e){return a+(Number(e.a)||0)},0))};
-    return {c:c,count:list.length,n:s.n,inc:s.inc,cost:s.cost,profit:s.profit,exp:s.exp,net:s.net,adj:s.adj,
+    var feeOf=function(t){return R2(list.filter(function(e){return e.t===t}).reduce(function(a,e){return a+(Number(e.f)||0)},0))};
+    out.push({c:c,count:list.length,n:s.n,inc:s.inc,cost:s.cost,profit:s.profit,exp:s.exp,net:s.net,adj:s.adj,
       transfers:sum(function(e){return e.t==='transfer'}),
+      withdraw:sum(function(e){return e.t==='withdraw'}),withdrawFees:feeOf('withdraw'),
+      deposit:sum(function(e){return e.t==='deposit'}),depositFees:feeOf('deposit'),
       fees:R2(list.filter(function(e){return ['transfer','withdraw','deposit'].indexOf(e.t)>=0}).reduce(function(a,e){return a+(Number(e.f)||0)},0)),
       service:sum(function(e){return e.t==='service'}),
-      settle:sum(function(e){return e.t==='settle'})};
+      settle:sum(function(e){return e.t==='settle'}),
+      openBal:open?Number(open.bal)||0:null, openDate:open?open.d:null,
+      balance:balanceOf(L,c,upto)});
   });
+  return out;
+}
+function monthStats(L,ym){return statsFor(L,ym)}
+/* ===== ملخص المكتب بنفس منطق شاشة «الملخص» في التطبيق (app95.js) ===== */
+var SEP='9999-12-31';
+function debtLeft(d){return Math.max(0,R2((Number(d.a)||0)-(d.paid||[]).reduce(function(s,p){return s+(Number(p.a)||0)},0)))}
+function debtSums(L,c){var recv=0,pay=0;(L.debts||[]).forEach(function(d){if(d.c!==c)return;var r=debtLeft(d);if(d.k==='recv')recv+=r;else pay+=r});return {recv:R2(recv),pay:R2(pay)}}
+function cursAll(L){var s=new Set(currencies(L));(L.debts||[]).forEach(function(d){s.add(d.c)});Object.keys(L.open||{}).forEach(function(c){s.add(c)});return Array.from(s)}
+function reco(L,c){
+  var o=(L.open||{})[c], od=o?o.d:'0000-00-00', ob=o?(Number(o.bal)||0):0;
+  var ents=visible(L).filter(function(e){return e.c===c&&e.d>=od&&e.d<=SEP});
+  var r=sumDay(ents,L.rules);
+  var st=0;ents.forEach(function(e){if(e.t==='settle')st+=Number(e.a)||0});
+  var calc=R2(ob+r.inc-r.cost-r.exp+r.adj+st);
+  var sc=R2(ents.filter(function(e){return e.t==='service'}).reduce(function(x,e){return x+costOf(e,L.rules)},0));
+  var xs=visible(L).filter(function(e){return o&&e.c===c&&e.d<od&&e.t!=='settle'});
+  var xv=R2(xs.reduce(function(q,e){return q+netOf(e,L.rules)},0));
+  return {xn:xs.length,xv:xv,o:o,od:od,ob:ob,inc:r.inc,cost:r.cost,bank:R2(r.cost-sc),svc:sc,exp:r.exp,adj:r.adj,st:R2(st),calc:calc,ents:ents};
 }
 /* الكتابة في نفس مكان التطبيق */
 function addOp(L,op){L.e=(L.e||[]).concat([op]);L.ts=Date.now();return op}
@@ -134,7 +183,7 @@ function parseLedger(raw){
 }
 
 /* ===== واجهة الصفحة ===== */
-var S={day:today(),month:today().slice(0,7),form:{t:'transfer',c:'SAR'}};
+var S={tab:'sum',all:true,pickDay:false,day:today(),month:today().slice(0,7),form:{t:'transfer',c:'SAR'}};
 var L=null, DOM=(typeof document!=='undefined');
 
 function raw(){try{return localStorage.getItem(LS)}catch(e){return null}}
@@ -158,34 +207,124 @@ function bankOpts(sel,empty){return '<option value="">'+esc(empty)+'</option>'+B
 
 function header(){
   return '<div class="hdr"><h1>🏢 حسابات المكتب — تسجيل سريع</h1>'+
-  '<p>الصفحة دي بتقرا وتحفظ في نفس مكان بيانات التطبيق على الجهاز (بدون إنترنت). اللي تسجله هنا هيفضل موجود لما التطبيق يرجع.</p></div>';
+  '<p>نفس حساب التطبيق، من أول يوم في الدفتر. الصفحة دي بتقرا وتحفظ في نفس مكان بيانات التطبيق على الجهاز (بدون إنترنت).</p></div>';
 }
 function noData(){
   return header()+'<div class="card"><h2>مفيش بيانات على الجهاز ده</h2>'+
   '<p class="muted">الصفحة لقت ذاكرة المتصفح فاضية من بيانات حسابات المكتب. ده معناه إنك فاتحها من متصفح تاني غير اللي بتستخدمه في التطبيق، أو إن بيانات الموقع اتمسحت.</p>'+
   '<div class="warn">ما تسجلش هنا قبل ما تفتحها من نفس المتصفح اللي فيه بياناتك (Chrome على نفس التليفون).</div></div>';
 }
+function box(lbl,val,sub){return '<div class="box"><small>'+lbl+(sub?' · '+sub:'')+'</small><b>'+val+'</b></div>'}
+function krow(label,val,color,big){return '<div class="krow'+(big?' big':'')+'"><span class="muted" style="font-size:'+(big?15:13)+'px">'+label+'</span><b style="font-size:'+(big?20:15)+'px;'+(color?'color:'+color:'')+'">'+val+'</b></div>'}
+function periodBlock(c,title,list){
+  var rules=L.rules||{};
+  var mine=list.filter(function(e){return e.c===c});
+  var ops=mine.filter(function(e){return e.t==='transfer'||e.t==='deposit'||e.t==='withdraw'});
+  var svc=mine.filter(function(e){return e.t==='service'});
+  var s=sumDay(mine,rules);
+  var opInc=R2(ops.reduce(function(a,e){return a+incomeOf(e)},0));
+  var opCost=R2(ops.reduce(function(a,e){return a+costOf(e,rules)},0));
+  var svInc=R2(svc.reduce(function(a,e){return a+(Number(e.a)||0)},0));
+  var svCost=R2(svc.reduce(function(a,e){return a+costOf(e,rules)},0));
+  var profit=R2(opInc-opCost+svInc-svCost);
+  return '<div style="margin-top:12px"><b>'+esc(title)+'</b>'+
+    krow('عمولات ودخل',F(s.inc))+
+    krow('رسوم البنك على التحويل والإيداع والسحب',F(opCost),opCost>0?'#8a5a00':'')+
+    (svCost>0?krow('تكلفة الخدمات',F(svCost)):'')+
+    krow('ربح التحويلات والإيداع والسحب',F(R2(opInc-opCost)))+
+    krow('ربح الخدمات',F(R2(svInc-svCost)))+
+    krow('إجمالي الربح قبل المصروفات',F(profit))+
+    krow('مصروفات المكتب',F(s.exp))+
+    krow(s.net<-0.004?'صافي الخسارة':'صافي الربح',F(Math.abs(s.net))+' '+esc(c),s.net<-0.004?'#b3261e':'#0f7a63',1)+
+    '</div>';
+}
+function summaryTab(){
+  var now=today();
+  var h='';
+  cursAll(L).forEach(function(c){
+    var b=balanceOf(L,c,SEP);if(b==null)b=0;
+    var d=debtSums(L,c);
+    var pos=R2(b+d.recv-d.pay);
+    var r=reco(L,c);
+    var cl=(L.closes||[]).filter(function(x){return x.c===c}).sort(function(a,b2){return a.d<b2.d?-1:a.d>b2.d?1:(a.u||0)-(b2.u||0)}).slice(-1)[0];
+    var sg=function(n){return (n>0.004?'+ ':n<-0.004?'− ':'')+F(Math.abs(n))};
+    h+='<div class="card">'+
+      '<div style="display:flex;justify-content:space-between"><b>'+esc(c)+'</b><span class="muted" style="font-size:12px">'+esc(now)+'</span></div>'+
+      '<small class="muted">رصيد المكتب الحالي (حسب تسجيلك)</small><div class="big '+(b<0?'neg':'ok')+'">'+F(b)+' '+esc(c)+'</div>'+
+      (!r.o?'<div class="warn" style="margin:6px 0">لسه ماحددتش رصيد البداية. الرصيد ده يبدأ من صفر.</div>':'')+
+      (cl?'<div class="muted" style="font-size:12px">آخر جرد فعلي: '+F(cl.bal)+' في '+esc(cl.d)+'</div>':'')+
+      '<div class="debtgrid">'+
+        '<div class="dbx g"><small class="muted">ليا بره (مدينون)</small><div class="big">'+F(d.recv)+'</div></div>'+
+        '<div class="dbx r"><small class="muted">عليا (دائنون)</small><div class="big">'+F(d.pay)+'</div></div>'+
+      '</div>'+
+      '<div style="margin-top:8px"><b>حساب الكاش الفعلي في المكتب</b>'+
+        krow('رصيد البداية'+(r.o?' (من '+esc(r.od)+')':' (لسه ما اتحددش)'),F(r.ob))+
+        krow('+ عمولات ودخل',F(r.inc))+
+        krow('− رسوم البنك المخصومة',F(r.bank),'#8a5a00')+
+        (r.svc>0?krow('− تكلفة الخدمات',F(r.svc)):'')+
+        krow('− مصروفات المكتب',F(r.exp))+
+        (Math.abs(r.adj)>0.004?krow('± تسويات',sg(r.adj)):'')+
+        (Math.abs(r.st)>0.004?krow('± سداد ديون (اللي اتسدد فعلاً)',sg(r.st)):'')+
+        krow('① الكاش الفعلي في المكتب دلوقتي',F(b)+' '+esc(c),b<0?'#b3261e':'#0f7a63',1)+
+        (r.xn?'<div class="warn" style="margin:6px 0">تنبيه: '+r.xn+' عملية في الدفتر تاريخها قبل '+esc(r.od)+' (يوم رصيد البداية) فمش داخلة في الكاش، صافيها '+F(r.xv)+'. رصيد البداية هو كاش أول يوم التاريخ ده، والعمليات من نفس اليوم وبعده بتتحسب.</div>':'')+
+        (Math.abs(r.calc-b)>0.01?'<div class="warn" style="margin:6px 0">تنبيه: الحساب من الأرقام فوق ('+F(r.calc)+') مختلف عن الرصيد المحسوب، راجع التفاصيل.</div>':'')+
+        krow('② ليا بره عند الناس (لسه ما وصلش)',F(d.recv)+' '+esc(c),'#0f7a63',1)+
+        krow('عليا للناس (لسه ما اتسددش، مش متخصوم من الكاش)','− '+F(d.pay)+' '+esc(c),'#b3261e')+
+        krow('③ الإجمالي شامل الديون (① + ② − عليا)',F(pos)+' '+esc(c),pos<0?'#b3261e':'#0f7a63',1)+
+        '<div class="muted" style="font-size:12px;margin-top:4px">الديون اللي عليك بتتخصم من الكاش بس لما تسددها وتسجّل السداد. قبل كده بتظهر في الإجمالي بس.</div>'+
+      '</div>'+
+      periodBlock(c,'النهارده',visible(L).filter(function(e){return e.d===now}))+
+      periodBlock(c,'كل الفترة (من رصيد البداية)',r.ents)+
+      '<div class="muted" style="font-size:12px;margin-top:8px">الرصيد بالفعل بعد خصم رسوم البنك المسجلة على كل عملية، فمتتخصمش مرتين. صافي الربح = ربح التحويلات والإيداع والسحب + ربح الخدمات − المصروفات.</div>'+
+    '</div>';
+  });
+  return h;
+}
 function monthCard(){
-  var ym=S.month;
-  var stats=monthStats(L,ym);
-  var h='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center">'+
-    '<button class="chip" onclick="ykM(1)">‹ الشهر اللي فات</button>'+
-    '<b style="font-size:15px">'+esc(ym)+'</b>'+
-    '<button class="chip" onclick="ykM(-1)">الشهر اللي بعده ›</button></div>';
-  if(!stats.length){h+='<p class="muted" style="margin-top:10px">مفيش عمليات في الشهر ده.</p></div>';return h}
+  var all=S.all;
+  var stats=statsFor(L,all?null:S.month);
+  var h='<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px">'+
+    '<button class="chip'+(all?' on':'')+'" onclick="ykAll(1)">من البداية</button>'+
+    '<div style="display:flex;align-items:center;gap:6px'+(all?';opacity:.45':'')+'">'+
+      '<button class="chip" onclick="ykM(1)">‹</button>'+
+      '<b style="font-size:15px">'+esc(S.month)+'</b>'+
+      '<button class="chip" onclick="ykM(-1)">›</button>'+
+    '</div></div>'+
+    '<div class="muted" style="margin-top:6px">'+(all?'كل الفترة — من أول عملية لآخر عملية':'شهر '+esc(S.month))+'</div>';
+  if(!stats.length){h+='<p class="muted" style="margin-top:10px">مفيش عمليات'+(all?'':' في الشهر ده')+'.</p></div>';return h}
   stats.forEach(function(s){
-    h+='<div style="margin-top:10px"><b>'+esc(s.c)+(CN[s.c]?' · '+CN[s.c]:'')+'</b> <span class="muted">'+s.count+' عملية مسجلة</span>'+
-    '<div class="grid4">'+
-      '<div class="box"><small>عدد العمليات</small><b>'+s.n+'</b></div>'+
-      '<div class="box"><small>إجمالي التحويلات</small><b>'+F(s.transfers)+'</b></div>'+
-      '<div class="box"><small>العمولات</small><b>'+F(s.fees)+'</b></div>'+
-      '<div class="box"><small>دخل الخدمات</small><b>'+F(s.service)+'</b></div>'+
-      '<div class="box"><small>مصروفات المكتب</small><b>'+F(s.exp)+'</b></div>'+
-      '<div class="box"><small>خصومات التحويل</small><b>'+F(s.cost)+'</b></div>'+
-      (s.settle?'<div class="box"><small>سداد واستلام ديون</small><b>'+F(s.settle)+'</b></div>':'')+
-      (s.adj?'<div class="box"><small>تسويات رصيد</small><b>'+F(s.adj)+'</b></div>':'')+
-    '</div>'+
-    '<div style="margin-top:8px"><small class="muted">صافي الشهر بعد المصروفات</small><div class="big '+(s.net<0?'neg':'ok')+'">'+F(s.net)+' '+esc(s.c)+'</div></div></div>';
+    h+='<div style="margin-top:12px"><b>'+esc(s.c)+(CN[s.c]?' · '+CN[s.c]:'')+'</b> <span class="muted">'+s.count+' عملية مسجلة</span>';
+    if(s.count===0)h+='<div class="muted" style="font-size:12px;margin-top:2px">مفيش عمليات بالعملة دي — الرصيد ده رصيد البداية بس</div>';
+    if(all){
+      h+='<div class="grid4">'+
+        box('عدد العمليات',s.n)+
+        box('إجمالي التحويلات',F(s.transfers))+
+        box('العمولات',F(s.fees))+
+        box('مبالغ السحب',F(s.withdraw),'عمولاتها '+F(s.withdrawFees))+
+        box('الإيداع',F(s.deposit),'عمولاته '+F(s.depositFees))+
+        box('دخل الخدمات',F(s.service))+
+        box('إجمالي الدخل',F(s.inc))+
+        box('الخصم البنكي',F(s.cost))+
+        box('مصروفات المكتب',F(s.exp))+
+        box('سداد واستلام ديون',F(s.settle))+
+        box('رصيد البداية',s.openBal==null?'—':F(s.openBal),s.openDate?'من '+s.openDate:'')+
+      '</div>'+
+      '<div style="margin-top:8px"><small class="muted">صافي بعد المصروفات (كل الفترة)</small><div class="big '+(s.net<0?'neg':'ok')+'">'+F(s.net)+' '+esc(s.c)+'</div></div>'+
+      '<div style="margin-top:6px"><small class="muted">الرصيد الكلي الحالي (رصيد البداية + كل الحركة)</small><div class="big '+(s.balance<0?'neg':'ok')+'">'+(s.balance==null?'—':F(s.balance))+' '+esc(s.c)+'</div></div>';
+    } else {
+      h+='<div class="grid4">'+
+        box('عدد العمليات',s.n)+
+        box('إجمالي التحويلات',F(s.transfers))+
+        box('العمولات',F(s.fees))+
+        box('دخل الخدمات',F(s.service))+
+        box('مصروفات المكتب',F(s.exp))+
+        box('خصومات التحويل',F(s.cost))+
+        (s.settle?box('سداد واستلام ديون',F(s.settle)):'')+
+        (s.adj?box('تسويات رصيد',F(s.adj)):'')+
+      '</div>'+
+      '<div style="margin-top:8px"><small class="muted">صافي الشهر بعد المصروفات</small><div class="big '+(s.net<0?'neg':'ok')+'">'+F(s.net)+' '+esc(s.c)+'</div></div>';
+    }
+    h+='</div>';
   });
   h+='</div>';
   return h;
@@ -213,13 +352,25 @@ function formCard(){
   return h;
 }
 function dayCard(){
-  var ops=visible(L).filter(function(e){return e.d===S.day}).sort(function(a,b){return (b.u||0)-(a.u||0)});
   var rules=L.rules||{};
-  var h='<div class="card"><h2>عمليات اليوم</h2>'+
-    '<input class="input" type="date" value="'+esc(S.day)+'" onchange="ykDay(this.value)">';
-  var s=sumDay(ops,rules);
-  h+='<div class="muted" style="margin-bottom:8px">'+ops.length+' عملية · ربح '+F(s.profit)+' · مصروفات '+F(s.exp)+' · صافي <b class="'+(s.net<0?'neg':'ok')+'">'+F(s.net)+'</b></div>';
-  if(!ops.length)h+='<p class="muted">مفيش عمليات في اليوم ده.</p>';
+  var ops,title;
+  if(S.all&&!S.pickDay){
+    ops=visible(L).slice().sort(function(a,b){return a.d<b.d?1:a.d>b.d?-1:(b.u||0)-(a.u||0)}).slice(0,12);
+    title='آخر العمليات';
+  }else{
+    ops=visible(L).filter(function(e){return e.d===S.day}).sort(function(a,b){return (b.u||0)-(a.u||0)});
+    title='عمليات يوم '+S.day;
+  }
+  var byCur={};
+  ops.forEach(function(e){(byCur[e.c]=byCur[e.c]||[]).push(e)});
+  var line=Object.keys(byCur).map(function(c){
+    var s2=sumDay(byCur[c],rules);
+    return esc(c)+': '+byCur[c].length+' عملية · ربح '+F(s2.profit)+' · مصروفات '+F(s2.exp)+' · صافي '+F(s2.net);
+  }).join('  |  ');
+  var h='<div class="card"><h2>'+esc(title)+'</h2>'+
+    '<input class="input" type="date" value="'+esc(S.day)+'" onchange="ykDay(this.value)">'+
+    '<div class="muted" style="margin-bottom:8px">'+(ops.length?line:'مفيش عمليات')+'</div>';
+  if(!ops.length)h+='<p class="muted">'+(S.all?'لسه مفيش عمليات مسجلة.':'مفيش عمليات في اليوم ده.')+'</p>';
   ops.forEach(function(e){
     var c=costOf(e,rules);
     var detail=e.t==='service'?'دخل '+F(e.a):e.t==='expense'?'مصروف '+F(e.a):e.t==='adjust'?'تسوية '+F(e.a):'المبلغ '+F(e.a)+' · عمولتك '+F(e.f||0)+' · خصم '+F(c);
@@ -237,17 +388,25 @@ function exportCard(){
   '<button class="secondary" onclick="ykExport()">تنزيل JSON</button></div>'+
   '<div class="foot">الصفحة دي مؤقتة · بتقرا وتكتب في ذاكرة المتصفح بس · مفيش سيرفر ومفيش تسجيل دخول</div>';
 }
+function tabsRow(){
+  var t=[['sum','الملخص'],['add','تسجيل عملية'],['num','الأرقام والشهور']];
+  return '<div class="chips" style="margin:0 0 10px">'+t.map(function(x){return '<button class="chip'+(S.tab===x[0]?' on':'')+'" onclick="ykTab(\''+x[0]+'\')">'+x[1]+'</button>'}).join('')+'</div>';
+}
 function render(){
   if(!DOM)return;
   if(!L){app.innerHTML=noData();return}
-  app.innerHTML=header()+monthCard()+formCard()+dayCard()+exportCard();
-  ykPrev();
+  var body=S.tab==='sum'?summaryTab():(S.tab==='add'?(formCard()+dayCard()):monthCard());
+  app.innerHTML=header()+tabsRow()+body+exportCard();
+  if(S.tab==='add')ykPrev();
 }
+window.ykTab=function(t){S.tab=t;render()};
 
 /* الأفعال */
 window.ykType=function(t){S.form.t=t;render()};
-window.ykDay=function(v){if(v){S.day=v;S.month=v.slice(0,7);render()}};
+window.ykAll=function(v){S.all=!!v;if(S.all)S.pickDay=false;render()};
+window.ykDay=function(v){if(v){S.day=v;S.pickDay=true;render()}};
 window.ykM=function(dir){
+  S.all=false;S.pickDay=false;
   var p=S.month.split('-'),d=new Date(Number(p[0]),Number(p[1])-1+dir,1);
   S.month=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');render();
 };
@@ -282,7 +441,7 @@ window.ykSave=function(){
   if(!op.d||!String(op.d).match(/^\d{4}-\d{2}-\d{2}$/))return toast('اكتب التاريخ');
   addOp(L,op);
   if(!persist())return;
-  S.day=op.d;S.month=op.d.slice(0,7);
+  S.day=op.d;S.month=op.d.slice(0,7);S.pickDay=true;
   try{localStorage.setItem('yk_lastbank',op.bk||'')}catch(e){}
   render();toast('اتسجلت ✓');
 };
@@ -357,7 +516,7 @@ load();render();
 
 /* للاختبار المحلي */
 if(typeof globalThis!=='undefined'){
-  globalThis.YKL={R2:R2,F:F,netOf:netOf,costOf:costOf,incomeOf:incomeOf,expOf:expOf,sumDay:sumDay,monthStats:monthStats,visible:visible,addOp:addOp,updOp:updOp,delOp:delOp,undoDel:undoDel,parseLedger:parseLedger,nid:nid,TY:TY};
+  globalThis.YKL={R2:R2,F:F,netOf:netOf,costOf:costOf,incomeOf:incomeOf,expOf:expOf,sumDay:sumDay,monthStats:monthStats,statsFor:statsFor,balanceOf:balanceOf,reco:reco,debtSums:debtSums,debtLeft:debtLeft,visible:visible,addOp:addOp,updOp:updOp,delOp:delOp,undoDel:undoDel,parseLedger:parseLedger,nid:nid,TY:TY};
 }
 })();
 </script>
