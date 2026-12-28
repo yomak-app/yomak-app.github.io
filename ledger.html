@@ -312,7 +312,7 @@ function monthCard(){
         box('رصيد البداية',s.openBal==null?'—':F(s.openBal),s.openDate?'من '+s.openDate:'')+
       '</div>'+
       '<div style="margin-top:8px"><small class="muted">صافي بعد المصروفات (كل العمليات)</small><div class="big '+(s.net<0?'neg':'ok')+'">'+F(s.net)+' '+esc(s.c)+'</div></div>'+
-      (s.preN?'<div class="muted" style="font-size:12px;margin-top:4px">ملحوظة: '+s.preN+' عملية قبل رصيد البداية ('+esc(s.openDate)+') صافيها '+F(s.preV)+' — مش داخلة في كاش المكتب ولا في تاب الملخص.</div>':''),
+      (s.preN?'<div class="muted" style="font-size:12px;margin-top:4px">ملحوظة: '+s.preN+(s.preN>1?' عمليات':' عملية')+' قبل رصيد البداية ('+esc(s.openDate)+') صافيها '+F(s.preV)+' — مش داخلة في كاش المكتب ولا في تاب الملخص.</div>':''),
       '<div style="margin-top:6px"><small class="muted">الرصيد الكلي الحالي (رصيد البداية + كل الحركة)</small><div class="big '+(s.balance<0?'neg':'ok')+'">'+(s.balance==null?'—':F(s.balance))+' '+esc(s.c)+'</div></div>';
     } else {
       h+='<div class="grid4">'+
