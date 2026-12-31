@@ -128,7 +128,7 @@ window.ykLCloseDel=function(id){const x=L.closes.find(q=>q.id===id);if(!x)return
 function tabMonth(){const m=T.month;const list=L.e.filter(e=>e.d.slice(0,7)===m);
   const days=[...new Set(list.map(e=>e.d))].sort().reverse();
   const nav='<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px"><button class="chip" onclick="ykLMonth(1)">‹</button><b>'+E(m)+'</b><button class="chip" onclick="ykLMonth(-1)">›</button></div>';
-  let h=nav+'<button class="secondary" style="width:100%;margin-bottom:8px" onclick="ykLPdf()">📄 تقرير PDF للشهر</button><div class="title" style="font-size:16px">أرباح ومصروفات الشهر</div>'+sumCards(list);
+  let h=nav+'<button class="secondary" style="width:100%;margin-bottom:8px" onclick="ykOffReport()">📄 تقرير PDF للشهر</button><div class="title" style="font-size:16px">أرباح ومصروفات الشهر</div>'+sumCards(list);
   if(days.length){h+='<div class="card"><b>يوم بيوم</b>'+days.map(d=>{const bc={};list.filter(e=>e.d===d).forEach(e=>{(bc[e.c]=bc[e.c]||[]).push(e)});return '<div style="padding:8px 0;border-top:1px solid #eee"><b>'+E(d)+'</b>'+Object.keys(bc).map(c=>{const s=sumDay(bc[c]);return '<div class="muted" style="font-size:13px">'+E(c)+': عمليات '+s.n+' · ربح '+F(s.profit)+' · مصروفات '+F(s.exp)+' · صافي <b>'+F(s.net)+'</b></div>'}).join("")+'</div>'}).join("")+'</div>'}
   return h}
 window.ykLMonth=function(dir){const [y,mo]=T.month.split("-").map(Number);const d=new Date(y,mo-1+dir,1);T.month=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");rr()};

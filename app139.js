@@ -1,5 +1,6 @@
 /* v195: تقرير حسابات المكتب بشكل جديد (A4، صفحات، طباعة/حفظ PDF من المتصفح).
-   بيستخدم YkReport (report-v2.js) وبيقرا نفس بيانات الحسابات (yk_ledger). قراءة بس: مفيش أي تعديل على البيانات أو الحساب. */
+   بيستخدم YkReport (report-v2.js) وبيقرا نفس بيانات الحسابات (yk_ledger). قراءة بس: مفيش أي تعديل على البيانات أو الحساب.
+   v196: بقى هو التصدير الوحيد لحسابات المكتب — الزرار القديم (ykOffPdf) اتشال من الواجهة. */
 (function(){
 if(typeof window.expenses!=="function")return;
 var K=window.ykLedgerCalc;
@@ -22,6 +23,4 @@ window.ykOffReport=function(cur){
   if(withData.length>1)msg("فيه "+withData.length+" عملات في الشهر ده — التقرير طلع بـ"+pick);
   return model;
 };
-var prev=window.ykOff95&&window.ykOff95.sum;
-if(prev)window.ykOff95.sum=function(){return '<button class="secondary" style="width:100%;margin-bottom:8px" onclick="ykOffReport()">📄 تقرير PDF (الشكل الجديد)</button>'+prev()};
 })();

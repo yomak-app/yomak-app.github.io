@@ -25,7 +25,7 @@ function periodBlock(c,title,list){const u=U(),F=u.F,E=u.E,s=stat(c,list),ob=ops
   return h+'</div>'}
 function sum(){const u=U(),F=u.F,E=u.E,now=u.today(),mo=now.slice(0,7),all=L().e;
   const td=all.filter(e=>e.d===now),mn=all.filter(e=>e.d.slice(0,7)===mo);
-  let h='<button class="secondary" style="width:100%;margin-bottom:8px" onclick="ykOffPdf()">تقرير PDF شامل (للشهر ده)</button><button class="secondary" style="width:100%;margin-bottom:8px" onclick="ykOffCsv()">📊 تصدير الشهر لملف Excel (CSV)</button>';
+  let h='<button class="secondary" style="width:100%;margin-bottom:8px" onclick="ykOffReport()">📄 تقرير PDF للشهر</button><button class="secondary" style="width:100%;margin-bottom:8px" onclick="ykOffCsv()">📊 تصدير الشهر لملف Excel (CSV)</button>';
   curs().forEach(c=>{const b=bal(c),d=dsum(c),pos=U().R2(b+d.recv-d.pay),o=L().open[c],cl=u.closesOf(c).slice(-1)[0];
     h+='<div class="card"><div style="display:flex;justify-content:space-between"><b>'+E(c)+'</b><span class="muted" style="font-size:12px">'+E(now)+'</span></div>'+
     '<small class="muted">رصيد المكتب الحالي (حسب تسجيلك)</small><div class="big" style="font-size:30px;color:'+col(b)+'">'+F(b)+' '+E(c)+'</div>'+
